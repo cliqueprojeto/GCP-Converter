@@ -62,6 +62,7 @@ Tudo acontece **no seu computador**. Nenhum arquivo é enviado para a internet.
 - **Temas escuro, claro ou do sistema**, e ícone em duas variantes (gradiente ou claro).
 - **Português, inglês e espanhol**, com detecção automática do idioma do sistema (pode ser trocado nas Configurações).
 - Ícones e ilustrações contextuais em cada ferramenta, formato e predefinição.
+- Campos de codec e recorte se ajustam à largura do painel no desktop, inclusive com zoom.
 - Histórico de conversões e estatísticas.
 
 ### Atualizações automáticas
@@ -78,12 +79,12 @@ Baixe o arquivo do seu sistema na [página da última versão](https://github.co
 
 | Sistema | Arquivo | Como instalar |
 |---|---|---|
+| **Arch, BigLinux, Manjaro** | `GCP-Converter-x.y.z-x86_64.pkg.tar.zst` | Dê dois cliques (abre no gerenciador de pacotes) e confirme. |
 | **Windows 10/11** | `GCP-Converter-Setup-x.y.z-x64.exe` | Dê dois cliques. O aplicativo instala e abre sozinho. |
 | **macOS Apple Silicon (M1, M2, M3, M4…)** | `GCP-Converter-x.y.z-arm64.dmg` | Abra o `.dmg` e arraste o GCP Converter para **Aplicativos**. |
 | **macOS Intel** | `GCP-Converter-x.y.z-x64.dmg` | Abra o `.dmg` e arraste o GCP Converter para **Aplicativos**. |
 | **Debian, Ubuntu, Mint, Pop!_OS** | `GCP-Converter-x.y.z-amd64.deb` | Dê dois cliques e escolha **Instalar**. |
 | **Fedora, openSUSE, RHEL** | `GCP-Converter-x.y.z-x86_64.rpm` | Dê dois cliques e escolha **Instalar**. |
-| **Arch, BigLinux, Manjaro** | `GCP-Converter-x.y.z-x86_64.pkg.tar.zst` | Dê dois cliques (abre no gerenciador de pacotes) e confirme. |
 | **Qualquer Linux** | `GCP-Converter-x.y.z-x86_64.AppImage` | Torne executável e dê dois cliques. |
 
 <details>

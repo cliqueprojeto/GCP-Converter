@@ -3,6 +3,12 @@
 Todas as mudanças relevantes do GCP Converter são registradas aqui.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.1.1] - 2026-12-01
+
+### Corrigido
+
+- **Interface desktop:** campos de codec e recorte ficam dentro do painel de ajustes em janelas menores e com zoom.
+
 ## [1.1.0] - 2026-11-20
 
 ### Novidades
