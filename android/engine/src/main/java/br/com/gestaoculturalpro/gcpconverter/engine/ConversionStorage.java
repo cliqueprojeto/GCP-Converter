@@ -70,7 +70,7 @@ public final class ConversionStorage {
         }
     }
 
-    private String displayName(Uri source) throws IOException {
+    public String displayName(Uri source) throws IOException {
         try (Cursor cursor = resolver.query(
                 source, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
             if (cursor != null && cursor.moveToFirst()) {

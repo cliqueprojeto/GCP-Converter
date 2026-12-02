@@ -1,0 +1,29 @@
+# Desenvolvimento Android
+
+A aplicação Android usa seleção de arquivos e pastas do sistema. Os motores e codecs são incluídos no APK, e a fila usa os mesmos formatos e regras de conversão do desktop.
+
+## Compilação local
+
+Use JDK 21, Node.js 22.13 ou posterior, Android SDK Platform 36, Build Tools 36.0.0 e NDK r28 ou posterior. A compilação de codecs usa make, CMake, Ninja e pkg-config. Para x86-64, instale também NASM. O empacotamento usa unzip, zip, readelf, patchelf e Python 3.
+
+1. Rode `npm ci` na raiz. Defina `ANDROID_HOME` e `ANDROID_NDK_HOME` com os caminhos do SDK e do NDK.
+2. Prepare as fontes verificadas de FFmpeg, libogg, libvorbis, Opus, LAME, OpenCORE AMR, libwebp, x264, libvpx, libaom e x265. A compilação foi preparada com FFmpeg 7.1.3 e as fontes dos codecs do Debian trixie.
+3. Baixe `com.caoccao.javet:javet-node-android-i18n:6.0.4` do Maven Central. O script de empacotamento confere o SHA-256 do AAR antes de usá-lo.
+4. Execute a preparação por arquitetura, usando pastas de trabalho fora do checkout.
+
+```bash
+android/engine/build-codecs.sh arm64-v8a "$CODEC_SOURCES" "$WORK/codecs-build" "$WORK/codecs"
+android/engine/build-ffmpeg.sh arm64-v8a "$FFMPEG_SOURCE" "$WORK/codecs" "$WORK/ffmpeg"
+android/engine/stage-runtime.sh "$WORK/runtime-arm64" arm64
+android/engine/stage-native-libraries.sh arm64-v8a "$JAVET_AAR" "$WORK/runtime-arm64" \
+  "$WORK/ffmpeg/libgcp_ffmpeg.so" "$WORK/engine"
+android/build-apk.sh debug "$WORK/engine" "$WORK/output" arm64-v8a
+```
+
+Para validar em um emulador x86-64, use `x86_64` nos scripts de codecs, FFmpeg, empacotamento e APK. Em `stage-runtime.sh`, use `x64`. As duas arquiteturas podem ser empacotadas no mesmo APK quando preparadas na mesma pasta de motores.
+
+A compilação `debug` usa o identificador `br.com.gestaoculturalpro.gcpconverter.debug`. A compilação `release` mantém o identificador oficial e usa o keystore configurado fora do repositório. Atualizações oficiais exigem código de versão maior e a mesma assinatura do aplicativo instalado.
+
+## Validação
+
+Use o seletor do Android para importar arquivos locais e autorize uma pasta de saída. Na fila, confirme o status, abra o arquivo salvo e confira se ele permanece acessível pelo histórico após reiniciar o aplicativo. Repita em tela de celular e de tablet.

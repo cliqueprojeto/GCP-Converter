@@ -1,6 +1,7 @@
 package br.com.gestaoculturalpro.gcpconverter.engine;
 
 import android.os.SystemClock;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import com.caoccao.javet.enums.V8AwaitMode;
@@ -15,6 +16,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 /** Runs the packaged conversion engine on one thread, independently of the Android UI. */
 public final class NodeEngine implements AutoCloseable {
@@ -39,7 +42,12 @@ public final class NodeEngine implements AutoCloseable {
         this.nativeLibDir = nativeLibDir;
     }
 
-    public synchronized CompletableFuture<JSONObject> request(String operation, JSONObject parameters) {
+    public CompletableFuture<JSONObject> request(String operation, JSONObject parameters) {
+        return request(operation, parameters, null, () -> false);
+    }
+
+    public synchronized CompletableFuture<JSONObject> request(String operation, JSONObject parameters,
+            Consumer<JSONArray> progress, BooleanSupplier cancel) {
         CompletableFuture<JSONObject> result = new CompletableFuture<>();
         if (worker.isShutdown()) {
             result.completeExceptionally(new IllegalStateException("Motor encerrado."));
@@ -51,7 +59,7 @@ public final class NodeEngine implements AutoCloseable {
             if (result.isCancelled()) return;
             try {
                 if (runtime == null) startRuntime();
-                result.complete(run(request, result));
+                result.complete(run(request, result, progress, cancel));
             } catch (Exception | LinkageError error) {
                 result.completeExceptionally(error);
             }
@@ -83,19 +91,27 @@ public final class NodeEngine implements AutoCloseable {
         }
     }
 
-    private JSONObject run(String request, CompletableFuture<JSONObject> result) throws Exception {
+    private JSONObject run(String request, CompletableFuture<JSONObject> result,
+            Consumer<JSONArray> progress, BooleanSupplier cancel) throws Exception {
         long started = SystemClock.elapsedRealtime();
         try (V8ValuePromise promise = runtime.getExecutor(request).execute()) {
             promise.markAsHandled();
             boolean abortSent = false;
+            long nextProgress = started;
             while (promise.isPending()) {
-                if (!abortSent && result.isCancelled()) {
+                if (!abortSent && (result.isCancelled() || cancel.getAsBoolean())) {
                     runtime.getExecutor("globalThis.gcpEngineRequest.abort()").executeVoid();
                     abortSent = true;
                 }
                 runtime.await(V8AwaitMode.RunNoWait);
                 if (!promise.isPending()) break;
-                if (SystemClock.elapsedRealtime() - started >= TIMEOUT_MS) {
+                long now = SystemClock.elapsedRealtime();
+                if (progress != null && now >= nextProgress) {
+                    String values = runtime.getExecutor("globalThis.gcpEngineRequest.progress()").executeString();
+                    progress.accept(new JSONArray(values));
+                    nextProgress = now + 250;
+                }
+                if (now - started >= TIMEOUT_MS) {
                     if (!abortSent) runtime.getExecutor("globalThis.gcpEngineRequest.abort()").executeVoid();
                     throw new EngineTimeoutException();
                 }

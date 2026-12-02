@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">GCP Converter</string>
+    <style name="GcpTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#4CC3F5</item>
+        <item name="android:windowBackground">#0B1120</item>
+        <item name="android:statusBarColor">#0B1120</item>
+        <item name="android:navigationBarColor">#0B1120</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+</resources>

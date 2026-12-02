@@ -115,6 +115,7 @@ module.exports = function createEngine(workingDir, nativeLibDir, bridge) {
     }
   }
 
+  let activeQueue;
   async function batch(args, signal) {
     const { files, category, target, options, lang, concurrency, keepMetadata, namePattern } = args;
     if (!Object.hasOwn(CATEGORIES, category) || !findTarget(category, target)
@@ -136,6 +137,7 @@ module.exports = function createEngine(workingDir, nativeLibDir, bridge) {
     const abort = () => queue.cancelAll();
     signal.throwIfAborted();
     signal.addEventListener('abort', abort, { once: true });
+    activeQueue = queue;
     try {
       await new Promise((resolve) => {
         queue.once('idle', resolve);
@@ -144,6 +146,7 @@ module.exports = function createEngine(workingDir, nativeLibDir, bridge) {
       signal.throwIfAborted();
       return { jobs: queue.list() };
     } finally {
+      activeQueue = null;
       signal.removeEventListener('abort', abort);
     }
   }
@@ -176,5 +179,6 @@ module.exports = function createEngine(workingDir, nativeLibDir, bridge) {
     }
   }
   request.abort = () => active?.abort();
+  request.progress = () => JSON.stringify(activeQueue?.list() ?? []);
   return request;
 };

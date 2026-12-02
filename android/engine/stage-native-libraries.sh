@@ -52,7 +52,10 @@ archive="$work/gcp-engine-$abi.zip"
   zip -q -r "$archive" android electron src node_modules LICENSE THIRD_PARTY_NOTICES.md \
     -x 'node_modules/@napi-rs/canvas-android-arm64/*.node'
 )
-mkdir -p "$output/lib/$abi" "$output/assets"
+mkdir -p "$output/lib/$abi" "$output/assets" "$output/licenses/javet"
+for license in LICENSE LICENSE.node LICENSE.v8; do
+  unzip -p "$aar" "META-INF/$license" > "$output/licenses/javet/$license"
+done
 install -m 0644 "$work/javet.jar" "$output/javet.jar"
 install -m 0644 "$archive" "$output/assets/"
 install -m 0755 "$work"/*.so "$output/lib/$abi/"
