@@ -82,6 +82,7 @@ const vm = require('node:vm');
 const path = require('node:path');
 const root = process.argv[2];
 const formats = require(path.join(root, 'src/shared/formats.js'));
+formats.CATEGORIES.ebook.targets.find(format => format.id === 'azw3').tag = 'Kindle KF8';
 const scope = { window: {}, document: { documentElement: {} } };
 vm.runInNewContext(fs.readFileSync(path.join(root, 'src/js/i18n.js'), 'utf8'), scope);
 const i18n = scope.window.I18N;

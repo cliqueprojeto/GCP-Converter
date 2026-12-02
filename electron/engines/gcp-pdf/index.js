@@ -1686,13 +1686,13 @@ module.exports = __toCommonJS(entry_exports);
 var import_node_module = require("node:module");
 var import_node_path2 = require("node:path");
 var import_node_url = require("node:url");
-var import_canvas2 = require("@napi-rs/canvas");
+var import_canvas2 = require("./canvas.cjs");
 var import_pdf_lib3 = require("pdf-lib");
 var import_docx3 = require("docx");
 var import_exceljs = __toESM(require("exceljs"));
 
 // ../cliqueprojeto/gcp-pdf/src/main/word-layout.ts
-var import_canvas = require("@napi-rs/canvas");
+var import_canvas = require("./canvas.cjs");
 var import_pdf_lib2 = require("pdf-lib");
 var import_docx2 = require("docx");
 
@@ -4157,7 +4157,7 @@ init_docx_html();
 init_xlsx_html();
 
 // ../cliqueprojeto/gcp-pdf/src/main/epub.ts
-var import_canvas3 = require("@napi-rs/canvas");
+var import_canvas3 = require("./canvas.cjs");
 var import_fflate2 = require("fflate");
 var import_node_crypto = require("node:crypto");
 var esc = (text2) => text2.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -4566,7 +4566,7 @@ var import_node_path5 = require("node:path");
 var import_node_os3 = require("node:os");
 var import_node_url2 = require("node:url");
 var import_pdf_lib5 = require("pdf-lib");
-var import_canvas4 = require("@napi-rs/canvas");
+var import_canvas4 = require("./canvas.cjs");
 
 // ../cliqueprojeto/gcp-pdf/src/main/office.ts
 var import_node_child_process2 = require("node:child_process");

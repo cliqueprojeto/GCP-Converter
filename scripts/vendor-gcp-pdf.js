@@ -33,10 +33,10 @@ fs.rmSync(entry);
 // Correção: fórmula sem valor calculado salvo no arquivo (planilhas geradas por outros
 // programas) aparecia como "[object Object]"; agora a célula fica vazia, como no Excel sem recálculo.
 const bundle = path.join(out, 'index.js');
-let code = fs.readFileSync(bundle, 'utf8');
+let code = fs.readFileSync(bundle, 'utf8').replaceAll('require("@napi-rs/canvas")', 'require("./canvas.cjs")');
 const anchor = '    if ("richText" in o) {';
 if (code.includes(anchor) && !code.includes('"formula" in o && !("result" in o)')) {
   code = code.replace(anchor, '    if ("formula" in o || "sharedFormula" in o) return { text: "", number: false };\n' + anchor);
-  fs.writeFileSync(bundle, code);
 }
+fs.writeFileSync(bundle, code);
 console.log('ok', fs.statSync(path.join(out, 'index.js')).size, 'bytes');

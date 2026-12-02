@@ -34,6 +34,7 @@ GCP Converter is distributed under the GNU GPL v3.0 (or later) and bundles the c
 | Bouncy Castle | Dependências criptográficas do iText | Licença Bouncy Castle (baseada na MIT) | https://www.bouncycastle.org/java.html |
 | SLF4J | Interface de logging das bibliotecas de documentos | MIT | https://www.slf4j.org |
 | jsdom | Processamento offline de HTML e dos leitores de e-books | MIT | https://github.com/jsdom/jsdom |
+| CSS.escape | Compatibilidade de seletores dos leitores de e-books | MIT | https://github.com/mathiasbynens/CSS.escape |
 | LibreOffice WebAssembly e conversor @matbee 2.7.2 | Importação local de DOC, XLS e PPT | MPL-2.0 | [Código do LibreOffice](https://git.libreoffice.org/core/+/refs/heads/libreoffice-24-8) · [Código e scripts de compilação WebAssembly](https://github.com/matbeedotcom/libreoffice-document-converter/tree/v2.7.2) |
 | libwpd 0.10.3 e librevenge 0.0.5 | Leitura de documentos WordPerfect | MPL-2.0, com avisos próprios | [Fontes e licença do libwpd](https://sources.debian.org/src/libwpd/0.10.3-2/) · [Fontes e licença do librevenge](https://sources.debian.org/src/librevenge/0.0.5-3/) |
 | Boost 1.83 | Dependência dos leitores WordPerfect e iWork | BSL-1.0 | https://www.boost.org |

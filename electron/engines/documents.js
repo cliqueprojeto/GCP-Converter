@@ -54,7 +54,9 @@ function plan(inExt, outExt, tools, kind) {
   inExt = String(inExt).toLowerCase();
   const has = (id) => tools[id] && tools[id].available;
   if (inExt === outExt || (inExt === 'htm' && outExt === 'html') || (inExt === 'markdown' && outExt === 'md')) return { engine: 'copy' };
-  if (CALIBRE_ONLY_OUT.includes(outExt)) return has('calibre') ? { engine: 'calibre' } : { missing: ['calibre'] };
+  if (CALIBRE_ONLY_OUT.includes(outExt) && !documentRenderer?.writeAzw3) {
+    return has('calibre') ? { engine: 'calibre' } : { missing: ['calibre'] };
+  }
   if (legacyConverters.has(inExt)) return { engine: 'builtin' };
   if (CALIBRE_ONLY_IN.includes(inExt)) return has('calibre') ? { engine: 'calibre' } : { missing: ['calibre'] };
   if (inExt === 'xml') return outExt === 'pdf' ? { engine: 'builtin' } : { unsupported: true };
@@ -543,7 +545,7 @@ async function convertDocument(job, output, onProgress, signal) {
     }
     return B.odf().writeOdp(deck, output);
   }
-  if (['odt', 'rtf', 'mobi', 'fb2'].includes(out)) {
+  if (['odt', 'rtf', 'mobi', 'fb2', 'azw3'].includes(out)) {
     const s = await semantic(job.input, inExt, signal);
     progress(0.45);
     cancelled(signal);
@@ -553,6 +555,7 @@ async function convertDocument(job, output, onProgress, signal) {
     if (out === 'odt') return B.odf().writeOdt(blocks, meta.title, output);
     if (out === 'rtf') return fsp.writeFile(output, B.rtf().writeRtf(blocks, meta.title), 'latin1');
     if (out === 'mobi') return B.ebooks().writeMobi(blocks, meta, output);
+    if (out === 'azw3') return documentRenderer.writeAzw3(blocks, meta, output);
     return B.ebooks().writeFb2(blocks, meta, output);
   }
   throw new Error(`UNSUPPORTED:${inExt}→${out}`);

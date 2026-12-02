@@ -59,6 +59,48 @@ const LOCALE = { 'pt-BR': 0x0416, pt: 0x0416, en: 0x0409, es: 0x0c0a };
 function u16(n) { const b = Buffer.alloc(2); b.writeUInt16BE(n & 0xffff); return b; }
 function u32(n) { const b = Buffer.alloc(4); b.writeUInt32BE(n >>> 0); return b; }
 
+function kindleMetadata(meta, coverIndex, extra = []) {
+  const entries = [];
+  const add = (type, value) => {
+    const data = Buffer.isBuffer(value) ? value : Buffer.from(String(value), 'utf8');
+    entries.push(Buffer.concat([u32(type), u32(data.length + 8), data]));
+  };
+  if (meta.author) add(100, meta.author);
+  add(101, meta.publisher || 'GCP Converter');
+  if (meta.description) add(103, meta.description);
+  add(106, new Date().toISOString().slice(0, 10));
+  add(503, meta.title || 'Sem título');
+  add(524, meta.lang || 'pt-BR');
+  if (coverIndex >= 0) { add(201, u32(coverIndex)); add(203, u32(0)); }
+  for (const [type, value] of extra) add(type, value);
+  const data = Buffer.concat(entries);
+  const length = 12 + data.length;
+  const padding = Buffer.alloc((4 - (length % 4)) % 4);
+  return Buffer.concat([Buffer.from('EXTH'), u32(length + padding.length), u32(entries.length), data, padding]);
+}
+
+function writePalmDatabase(records, title, out) {
+  const count = records.length;
+  if (count > 0xffff) throw new Error('O livro excede o limite de registros do Kindle.');
+  const header = Buffer.alloc(78);
+  const name = (title || 'book').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 _-]/g, '_').slice(0, 31);
+  header.write(name, 'latin1');
+  const now = Math.floor(Date.now() / 1000) + 2082844800;
+  header.writeUInt32BE(now >>> 0, 36);
+  header.writeUInt32BE(now >>> 0, 40);
+  header.write('BOOKMOBI', 60);
+  header.writeUInt32BE(2 * count - 1, 68);
+  header.writeUInt16BE(count, 76);
+  const list = Buffer.alloc(8 * count + 2);
+  let offset = 78 + list.length;
+  records.forEach((record, index) => {
+    list.writeUInt32BE(offset, index * 8);
+    list.writeUInt32BE(2 * index, index * 8 + 4);
+    offset += record.length;
+  });
+  fs.writeFileSync(out, Buffer.concat([header, list, ...records]));
+}
+
 /** Gera um arquivo MOBI (formato Kindle) a partir dos blocos. */
 function writeMobi(blocks, meta, out) {
   const images = [];
@@ -98,23 +140,7 @@ function writeMobi(blocks, meta, out) {
   const fcisIndex = flisIndex + 1;
   const lastContent = images.length ? nText + images.length : nText;
 
-  // EXTH
-  const exthRecs = [];
-  const addExth = (type, data) => {
-    const d = Buffer.isBuffer(data) ? data : Buffer.from(String(data), 'utf8');
-    exthRecs.push(Buffer.concat([u32(type), u32(d.length + 8), d]));
-  };
-  if (meta.author) addExth(100, meta.author);
-  addExth(101, meta.publisher || 'GCP Converter');
-  if (meta.description) addExth(103, meta.description);
-  addExth(106, new Date().toISOString().slice(0, 10));
-  addExth(503, meta.title || 'Sem título');
-  addExth(524, meta.lang || 'pt-BR');
-  if (coverIndex >= 0) { addExth(201, u32(coverIndex)); addExth(203, u32(0)); }
-  let exthBody = Buffer.concat(exthRecs);
-  const exthLen = 12 + exthBody.length;
-  const exthPad = (4 - (exthLen % 4)) % 4;
-  const exth = Buffer.concat([Buffer.from('EXTH'), u32(exthLen + exthPad), u32(exthRecs.length), exthBody, Buffer.alloc(exthPad)]);
+  const exth = kindleMetadata(meta, coverIndex);
 
   const title = Buffer.from(meta.title || 'Sem título', 'utf8');
   const MOBI_LEN = 232;
@@ -158,28 +184,7 @@ function writeMobi(blocks, meta, out) {
   const fcis = Buffer.concat([Buffer.from('46434953000000140000001000000001', 'hex'), Buffer.alloc(4), u32(text.length), Buffer.from('00000000000000200000000800010001' + '00000000', 'hex')]);
   const eof = Buffer.from([0xe9, 0x8e, 0x0d, 0x0a]);
 
-  const records = [rec0, ...textRecords, ...images, flis, fcis, eof];
-
-  // cabeçalho PDB
-  const n = records.length;
-  const header = Buffer.alloc(78, 0);
-  const name = (meta.title || 'book').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 _-]/g, '_').slice(0, 31);
-  header.write(name, 0, 'latin1');
-  const now = Math.floor(Date.now() / 1000) + 2082844800;
-  header.writeUInt32BE(now >>> 0, 36);
-  header.writeUInt32BE(now >>> 0, 40);
-  header.write('BOOK', 60);
-  header.write('MOBI', 64);
-  header.writeUInt32BE(2 * n - 1, 68);
-  header.writeUInt16BE(n, 76);
-  const list = Buffer.alloc(8 * n + 2, 0);
-  let offset = 78 + list.length;
-  records.forEach((r, i) => {
-    list.writeUInt32BE(offset, i * 8);
-    list.writeUInt32BE((2 * i) & 0xffffff, i * 8 + 4);
-    offset += r.length;
-  });
-  fs.writeFileSync(out, Buffer.concat([header, list, ...records]));
+  writePalmDatabase([rec0, ...textRecords, ...images, flis, fcis, eof], meta.title, out);
 }
 
 /* ------------------------------ FB2 ------------------------------ */
@@ -249,4 +254,4 @@ ${binaries.join('\n')}
   fs.writeFileSync(out, xml, 'utf8');
 }
 
-module.exports = { writeMobi, writeFb2, blocksToSimpleHtml };
+module.exports = { writeMobi, writeFb2, blocksToSimpleHtml, kindleMetadata, writePalmDatabase };

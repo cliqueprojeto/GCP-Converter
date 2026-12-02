@@ -77,8 +77,10 @@ module.exports = function createEngine(workingDir, nativeLibDir, bridge) {
       directPdf: true,
       text: true
     };
+    converters.pdb = { modern: 'html', convert: require('./palm-books.cjs'), text: true };
     documents.setLegacyConverters(converters);
     documents.setDocumentRenderer({
+      writeAzw3: (...args) => require('./azw3.cjs')(...args),
       layoutCanvas,
       officePdf: layoutCanvas ? undefined : convertOffice,
       print: async (html, options) => {

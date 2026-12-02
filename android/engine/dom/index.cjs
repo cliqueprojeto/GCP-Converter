@@ -5,6 +5,7 @@ const path = require('node:path');
 const { Script } = require('node:vm');
 const { URL, Blob, File } = globalThis;
 const { JSDOM } = require('jsdom');
+const escapeCss = require('css.escape');
 
 const origin = 'https://gcp.engine.invalid/';
 const displayBlocks = new Set(['block', 'table', 'table-row', 'list-item', 'flex', 'grid']);
@@ -59,6 +60,8 @@ function installBookResources(window, source) {
   window.File = File;
   window.TextDecoder = globalThis.TextDecoder;
   window.TextEncoder = globalThis.TextEncoder;
+  window.CSS ||= {};
+  window.CSS.escape ||= escapeCss;
   window.URL.createObjectURL = (blob) => {
     const url = `blob:${origin}${++sequence}`;
     resources.set(url, blob);
