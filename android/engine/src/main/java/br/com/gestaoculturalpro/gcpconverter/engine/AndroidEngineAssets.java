@@ -42,7 +42,12 @@ public final class AndroidEngineAssets {
             }
             File jobs = new File(app.getCacheDir(), "gcp-jobs");
             File nativeLibraries = new File(app.getApplicationInfo().nativeLibraryDir);
-            return new NodeEngine(payload.toFile(), jobs, nativeLibraries, new AndroidDocumentRenderer());
+            NodeEngine engine = new NodeEngine(payload.toFile(), jobs, nativeLibraries, new AndroidDocumentRenderer());
+            File[] oldPayloads = storage.toFile().listFiles((directory, name) ->
+                    !name.equals(payload.getFileName().toString())
+                            && (name.matches("[0-9]+-(arm64-v8a|x86_64)") || name.startsWith(".install-")));
+            if (oldPayloads != null) for (File previous : oldPayloads) remove(previous);
+            return engine;
         }
         throw new IOException("O APK não inclui os motores da arquitetura deste aparelho.");
     }

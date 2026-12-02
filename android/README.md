@@ -24,6 +24,10 @@ Para validar em um emulador x86-64, use `x86_64` nos scripts de codecs, FFmpeg, 
 
 A compilação `debug` usa o identificador `br.com.gestaoculturalpro.gcpconverter.debug`. A compilação `release` mantém o identificador oficial e usa o keystore configurado fora do repositório. Atualizações oficiais exigem código de versão maior e a mesma assinatura do aplicativo instalado.
 
+## Distribuição
+
+Publique o APK assinado com o nome `GCP-Converter-Android.apk`. Use uma tag `android-vX.Y.Z` para publicar uma versão Android independente. Marque a versão como estável e mantenha a versão desktop como a mais recente no GitHub (`--latest=false` no comando `gh release create`). O Android encontra o APK tanto em tags `android-vX.Y.Z` quanto em versões conjuntas `vX.Y.Z` e confere a versão, a assinatura e o SHA-256 antes de abrir o instalador do sistema.
+
 ## Validação
 
 Use o seletor do Android para importar arquivos locais e autorize uma pasta de saída. Na fila, confirme o status, abra o arquivo salvo e confira se ele permanece acessível pelo histórico após reiniciar o aplicativo. Repita em tela de celular e de tablet.

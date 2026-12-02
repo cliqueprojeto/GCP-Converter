@@ -92,7 +92,8 @@ public final class GitHubRelease {
     static GitHubRelease fromRelease(JSONObject release, String installed) throws JSONException {
         if (release.optBoolean("draft") || release.optBoolean("prerelease")) return null;
         String tag = release.getString("tag_name");
-        if (!newer(tag, installed)) return null;
+        String version = tag.startsWith("android-v") ? tag.substring("android-".length()) : tag;
+        if (!newer(version, installed)) return null;
         String expected = DOWNLOAD + tag + "/" + APK;
         JSONArray assets = release.getJSONArray("assets");
         for (int index = 0; index < assets.length(); index++) {
@@ -106,7 +107,7 @@ public final class GitHubRelease {
                 for (int i = 0; i < fingerprint.length; i++) {
                     fingerprint[i] = (byte) Integer.parseInt(hash.substring(7 + i * 2, 9 + i * 2), 16);
                 }
-                return new GitHubRelease(tag.replaceFirst("^v", ""), release.optString("body"),
+                return new GitHubRelease(version.replaceFirst("^v", ""), release.optString("body"),
                         URI.create(expected), bytes, fingerprint);
             }
         }
