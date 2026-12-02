@@ -13,7 +13,6 @@ const fsp = fs.promises;
 const path = require('path');
 const os = require('os');
 const { spawn } = require('child_process');
-const { BrowserWindow } = require('electron');
 const { detect } = require('./tools');
 
 let gcpPdf = null;
@@ -114,6 +113,7 @@ function pageCssFor(o = {}) {
 async function htmlToPdf(html, options = {}) {
   const folder = await fsp.mkdtemp(path.join(os.tmpdir(), 'gcp-conv-html-'));
   const file = path.join(folder, 'documento.html');
+  const { BrowserWindow } = require('electron');
   const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false } });
   try {
     await fsp.writeFile(file, html, { mode: 0o600 });
@@ -130,6 +130,7 @@ async function htmlToPdf(html, options = {}) {
 async function htmlToPdfSized(html, widthMm, heightMm) {
   const folder = await fsp.mkdtemp(path.join(os.tmpdir(), 'gcp-conv-html-'));
   const file = path.join(folder, 'documento.html');
+  const { BrowserWindow } = require('electron');
   const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false } });
   try {
     await fsp.writeFile(file, html, { mode: 0o600 });
@@ -162,6 +163,7 @@ async function withPage(html, fn, { webSecurity = true, file: pageFile } = {}) {
     file = path.join(folder, 'page.html');
     await fsp.writeFile(file, html, 'utf8');
   }
+  const { BrowserWindow } = require('electron');
   const win = new BrowserWindow({ show: false, width: 1000, height: 1400, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity } });
   try {
     await win.loadFile(file);
@@ -393,7 +395,6 @@ async function convertDocument(job, output, onProgress, signal) {
   job.engine = p.engine;
   const progress = (v) => onProgress && onProgress(v);
   progress(0.05);
-  const g = G();
   const write = (bytes) => fsp.writeFile(output, Buffer.from(bytes));
   const title = o.title || path.basename(job.input, path.extname(job.input));
 
@@ -413,7 +414,7 @@ async function convertDocument(job, output, onProgress, signal) {
     const pdf = await toPdf(job.input, inExt, o, signal);
     progress(0.5);
     cancelled(signal);
-    const r = await g.convertPdf(pdf, { format: out }, () => progress(0.75));
+    const r = await G().convertPdf(pdf, { format: out }, () => progress(0.75));
     return write(r.bytes);
   }
 
@@ -431,8 +432,8 @@ async function convertDocument(job, output, onProgress, signal) {
 
   // ---- HTML (com o layout do documento original quando possível)
   if (out === 'html') {
-    if (inExt === 'docx') return fsp.writeFile(output, g.docxToHtml(new Uint8Array(await fsp.readFile(job.input))).html, 'utf8');
-    if (inExt === 'xlsx') return fsp.writeFile(output, await g.xlsxToHtml(new Uint8Array(await fsp.readFile(job.input))), 'utf8');
+    if (inExt === 'docx') return fsp.writeFile(output, G().docxToHtml(new Uint8Array(await fsp.readFile(job.input))).html, 'utf8');
+    if (inExt === 'xlsx') return fsp.writeFile(output, await G().xlsxToHtml(new Uint8Array(await fsp.readFile(job.input))), 'utf8');
     if (inExt === 'ods' || inExt === 'csv') return fsp.writeFile(output, B.sheets().sheetsToHtml(await B.sheets().readSheets(job.input, inExt), title), 'utf8');
     if (SLIDE.includes(inExt)) return fsp.writeFile(output, B.slides().slidesToHtml(await readSlides(job.input, inExt)), 'utf8');
     const s = await semantic(job.input, inExt, signal);
@@ -455,8 +456,8 @@ async function convertDocument(job, output, onProgress, signal) {
     if (inExt === 'pdf' || ['docx', 'doc', 'xlsx', 'xls', 'pptx', 'ppt', 'odp'].includes(inExt)) {
       const pdf = await toPdf(job.input, inExt, o, signal);
       progress(0.4);
-      const analysis = await g.analyzeEpub(pdf);
-      const bytes = await g.toEpub(pdf, { title: o.title || analysis.title || title, author: o.author || analysis.author || '', language: ['pt-BR', 'en', 'es'].includes(job.lang) ? job.lang : 'pt-BR', chapters: analysis.chapters });
+      const analysis = await G().analyzeEpub(pdf);
+      const bytes = await G().toEpub(pdf, { title: o.title || analysis.title || title, author: o.author || analysis.author || '', language: ['pt-BR', 'en', 'es'].includes(job.lang) ? job.lang : 'pt-BR', chapters: analysis.chapters });
       return write(bytes);
     }
     const s = await semantic(job.input, inExt, signal);
@@ -471,7 +472,7 @@ async function convertDocument(job, output, onProgress, signal) {
     if (SHEET.includes(inExt)) sheets = await B.sheets().readSheets(job.input, inExt);
     else {
       const tmp = await tmpFile('xlsx');
-      const r = await g.convertPdf(await toPdf(job.input, inExt, o, signal), { format: 'xlsx' });
+      const r = await G().convertPdf(await toPdf(job.input, inExt, o, signal), { format: 'xlsx' });
       await fsp.writeFile(tmp, Buffer.from(r.bytes));
       sheets = await B.sheets().readSheets(tmp, 'xlsx');
       fsp.rm(path.dirname(tmp), { recursive: true, force: true }).catch(() => {});
@@ -483,7 +484,7 @@ async function convertDocument(job, output, onProgress, signal) {
     if (SLIDE.includes(inExt)) deck = await readSlides(job.input, inExt);
     else {
       const tmp = await tmpFile('pptx');
-      const r = await g.convertPdf(await toPdf(job.input, inExt, o, signal), { format: 'pptx' });
+      const r = await G().convertPdf(await toPdf(job.input, inExt, o, signal), { format: 'pptx' });
       await fsp.writeFile(tmp, Buffer.from(r.bytes));
       deck = B.slides().readPptx(tmp);
       fsp.rm(path.dirname(tmp), { recursive: true, force: true }).catch(() => {});

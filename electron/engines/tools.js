@@ -9,6 +9,8 @@ const isWin = process.platform === 'win32';
 const isMac = process.platform === 'darwin';
 
 function ffmpegPath() {
+  const packagedAndroidPath = process.env.GCP_ANDROID_FFMPEG;
+  if (packagedAndroidPath) return fs.existsSync(packagedAndroidPath) ? packagedAndroidPath : null;
   let p = null;
   try {
     p = require('ffmpeg-static');
