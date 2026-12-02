@@ -425,7 +425,7 @@ async function toPdf(input, inExt, o = {}, signal) {
 /* ------------------------------------------------------------------ */
 
 async function convertDocument(job, output, onProgress, signal) {
-  const tools = await detect();
+  const tools = process.env.GCP_NO_EXTERNAL === '1' ? {} : await detect();
   const inExt = path.extname(job.input).slice(1).toLowerCase();
   const out = job.ext;
   const o = job.options || {};
