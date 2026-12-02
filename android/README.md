@@ -22,6 +22,8 @@ android/build-apk.sh debug "$WORK/engine" "$WORK/output" arm64-v8a
 
 Para validar em um emulador x86-64, use `x86_64` nos scripts de codecs, FFmpeg, empacotamento e APK. Em `stage-runtime.sh`, use `x64`. As duas arquiteturas podem ser empacotadas no mesmo APK quando preparadas na mesma pasta de motores.
 
+O empacotamento inclui a compilação WebAssembly do LibreOffice para documentos DOC, XLS e PPT. Ela usa o manifesto e o lockfile em `engine/office`, é igual nas duas arquiteturas e é extraída no armazenamento privado no primeiro uso desses formatos.
+
 A compilação `debug` usa o identificador `br.com.gestaoculturalpro.gcpconverter.debug`. A compilação `release` mantém o identificador oficial e usa o keystore configurado fora do repositório. Atualizações oficiais exigem código de versão maior e a mesma assinatura do aplicativo instalado.
 
 ## Distribuição

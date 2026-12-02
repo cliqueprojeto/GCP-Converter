@@ -1,0 +1,8 @@
+{
+  "name": "gcp-converter-android-office",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@matbee/libreoffice-converter": "2.7.2"
+  }
+}

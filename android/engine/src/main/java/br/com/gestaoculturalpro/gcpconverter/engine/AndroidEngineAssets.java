@@ -26,6 +26,7 @@ public final class AndroidEngineAssets {
         Context app = context.getApplicationContext();
         long version = app.getPackageManager().getPackageInfo(app.getPackageName(), 0).getLongVersionCode();
         Path storage = app.getFilesDir().toPath().resolve("gcp-engine");
+        Path office = storage.resolve(version + "-office");
         Files.createDirectories(storage);
         for (String abi : Build.SUPPORTED_ABIS) {
             if (!"arm64-v8a".equals(abi) && !"x86_64".equals(abi)) continue;
@@ -38,21 +39,37 @@ public final class AndroidEngineAssets {
             }
             Path payload = storage.resolve(version + "-" + abi);
             try (InputStream input = asset) {
-                if (!Files.isDirectory(payload)) install(storage, payload, input);
+                if (!Files.isDirectory(payload)) install(storage, payload, input,
+                        "android/engine/runtime.cjs", "android/engine/dom/reader.bundle.js",
+                        "android/engine/legacy-office-worker.cjs");
             }
             File jobs = new File(app.getCacheDir(), "gcp-jobs");
             File nativeLibraries = new File(app.getApplicationInfo().nativeLibraryDir);
-            NodeEngine engine = new NodeEngine(payload.toFile(), jobs, nativeLibraries, new AndroidDocumentRenderer());
+            NodeEngine engine = new NodeEngine(payload.toFile(), jobs, nativeLibraries,
+                    new AndroidDocumentRenderer(() -> prepareOffice(app, office)));
             File[] oldPayloads = storage.toFile().listFiles((directory, name) ->
                     !name.equals(payload.getFileName().toString())
-                            && (name.matches("[0-9]+-(arm64-v8a|x86_64)") || name.startsWith(".install-")));
+                            && !name.equals(office.getFileName().toString())
+                            && (name.matches("[0-9]+-(arm64-v8a|x86_64|office)") || name.startsWith(".install-")));
             if (oldPayloads != null) for (File previous : oldPayloads) remove(previous);
             return engine;
         }
         throw new IOException("O APK não inclui os motores da arquitetura deste aparelho.");
     }
 
-    private static void install(Path storage, Path payload, InputStream asset) throws IOException {
+    private static synchronized String prepareOffice(Context context, Path office) throws IOException {
+        if (!Files.isDirectory(office)) {
+            try (InputStream input = context.getAssets().open("gcp-office.zip")) {
+                String wasm = "node_modules/@matbee/libreoffice-converter/wasm/";
+                install(office.getParent(), office, input, "package.json",
+                        wasm + "loader.cjs", wasm + "soffice.wasm", wasm + "soffice.data");
+            }
+        }
+        return office.toString();
+    }
+
+    private static void install(Path storage, Path payload, InputStream asset, String... required)
+            throws IOException {
         Path staging = Files.createTempDirectory(storage, ".install-");
         try {
             try (ZipInputStream zip = new ZipInputStream(asset)) {
@@ -74,8 +91,7 @@ public final class AndroidEngineAssets {
                     zip.closeEntry();
                 }
             }
-            if (!Files.isRegularFile(staging.resolve("android/engine/runtime.cjs"))
-                    || !Files.isRegularFile(staging.resolve("android/engine/dom/reader.bundle.js"))) {
+            for (String name : required) if (!Files.isRegularFile(staging.resolve(name))) {
                 throw new IOException("O pacote Android está incompleto.");
             }
             Files.move(staging, payload, StandardCopyOption.ATOMIC_MOVE);

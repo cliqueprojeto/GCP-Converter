@@ -64,6 +64,11 @@ for abi in "${abis[@]}"; do
 done
 if [[ -d "$engine/licenses" ]]; then cp -R "$engine/licenses/." "$work/apk/assets/licenses/"; fi
 cp "$root/"{LICENSE,THIRD_PARTY_NOTICES.md} "$work/apk/assets/licenses/"
+mkdir -p "$work/office"
+cp "$root/android/engine/office/"{package.json,package-lock.json} "$work/office/"
+cp "$root/android/engine/office/MPL-2.0.txt" "$work/apk/assets/licenses/LibreOffice-MPL-2.0.txt"
+npm ci --prefix "$work/office" --omit=dev --omit=optional --ignore-scripts --no-audit --no-fund
+(cd "$work/office" && zip -q -1 -r "$work/apk/assets/gcp-office.zip" package.json node_modules)
 
 node - "$root" "$work/apk/assets/formats.json" <<'NODE'
 const fs = require('node:fs');

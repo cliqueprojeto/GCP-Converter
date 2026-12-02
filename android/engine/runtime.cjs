@@ -26,6 +26,9 @@ module.exports = function createEngine(workingDir, nativeLibDir, bridge) {
 
   if (bridge) {
     const documents = require('../../electron/engines/documents');
+    if (typeof bridge.prepareOffice === 'function') {
+      documents.setLegacyOfficeConverter(require('./legacy-office.cjs')(() => bridge.prepareOffice()));
+    }
     documents.setDocumentRenderer({
       print: async (html, options) => {
         const folder = await fs.mkdtemp(path.join(temporaryDir, '.print-'));

@@ -17,6 +17,8 @@ const { detect } = require('./tools');
 
 let documentRenderer;
 function setDocumentRenderer(renderer) { documentRenderer = renderer; }
+let legacyOffice;
+function setLegacyOfficeConverter(converter) { legacyOffice = converter; }
 
 let gcpPdf = null;
 const G = () => (gcpPdf ||= require('./gcp-pdf'));
@@ -34,6 +36,8 @@ const B = {
 
 const GCP_IN = ['docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'doc', 'xls', 'ppt', 'rtf', 'txt', 'xml', 'png', 'jpg', 'jpeg', 'webp', 'bmp'];
 const LEGACY = ['doc', 'xls', 'ppt', 'wpd', 'pages', 'key', 'numbers'];
+const LEGACY_OFFICE_OUTPUT = { doc: 'docx', xls: 'xlsx', ppt: 'pptx' };
+const hasLegacyOffice = (ext) => legacyOffice && Object.hasOwn(LEGACY_OFFICE_OUTPUT, ext);
 const SHEET = ['xlsx', 'ods', 'csv'];
 const SLIDE = ['pptx', 'odp'];
 const READER = ['mobi', 'azw', 'azw3', 'fb2'];
@@ -55,6 +59,7 @@ function plan(inExt, outExt, tools, kind) {
   if (CALIBRE_ONLY_OUT.includes(outExt) || CALIBRE_ONLY_IN.includes(inExt)) return has('calibre') ? { engine: 'calibre' } : { missing: ['calibre'] };
   if (inExt === 'xml') return outExt === 'pdf' ? { engine: 'builtin' } : { unsupported: true };
   if (LEGACY.includes(inExt)) {
+    if (hasLegacyOffice(inExt)) return { engine: 'builtin' };
     // Igual ao GCP-PDF: Microsoft Office (Windows) ou LibreOffice
     if (has('libreoffice') || process.platform === 'win32') return { engine: 'builtin' };
     return { missing: ['office'] };
@@ -337,6 +342,7 @@ async function tmpFile(ext) {
 async function toPdf(input, inExt, o = {}, signal) {
   if (inExt === 'pdf') return new Uint8Array(await fsp.readFile(input));
   if (inExt === 'xml') return fiscalToPdf(input);
+  if (hasLegacyOffice(inExt)) return legacyOffice(input, inExt, 'pdf', signal);
   // Mesma cadeia do GCP-PDF: Office (Windows) → LibreOffice → motor interno (DOCX/XLSX/TXT/imagens)
   if (GCP_IN.includes(inExt)) {
     try {
@@ -420,6 +426,19 @@ async function convertDocument(job, output, onProgress, signal) {
 
   if (p.engine === 'copy') return fsp.copyFile(job.input, output);
   if (p.engine === 'calibre') return viaCalibre(tools.calibre.path, job.input, output, o, signal, onProgress);
+  if (hasLegacyOffice(inExt) && out !== 'pdf') {
+    const modern = LEGACY_OFFICE_OUTPUT[inExt];
+    const bytes = await legacyOffice(job.input, inExt, modern, signal);
+    if (out === modern) return write(bytes);
+    const folder = await fsp.mkdtemp(path.join(os.tmpdir(), 'gcp-office-'));
+    try {
+      const input = path.join(folder, `${path.parse(job.input).name}.${modern}`);
+      await fsp.writeFile(input, bytes);
+      return await convertDocument({ ...job, input }, output, onProgress, signal);
+    } finally {
+      await fsp.rm(folder, { recursive: true, force: true });
+    }
+  }
 
   // ---- PDF
   if (out === 'pdf') {
@@ -753,4 +772,4 @@ async function zipFiles(inputs, output, level = 6, onProgress) {
   });
 }
 
-module.exports = { setDocumentRenderer, plan, convertDocument, compressPdf, mergePdfs, zipFiles, imagesToPdf, htmlToPdf, pdfToImages, toPdf, LABEL };
+module.exports = { setDocumentRenderer, setLegacyOfficeConverter, plan, convertDocument, compressPdf, mergePdfs, zipFiles, imagesToPdf, htmlToPdf, pdfToImages, toPdf, LABEL };

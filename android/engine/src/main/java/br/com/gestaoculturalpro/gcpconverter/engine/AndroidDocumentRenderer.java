@@ -26,6 +26,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.Locale;
+import java.util.concurrent.Callable;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -35,6 +36,16 @@ public final class AndroidDocumentRenderer {
     private static final Pattern CHROMIUM_POSITION = Pattern.compile(
             "position:absolute;left:[^;]+;right:[^;]+;(?:top|bottom):[^;]+;");
     private static final Pattern END_HEAD = Pattern.compile("</head\\s*>", Pattern.CASE_INSENSITIVE);
+    private final Callable<String> office;
+
+    AndroidDocumentRenderer(Callable<String> office) {
+        this.office = office;
+    }
+
+    @V8Function
+    public String prepareOffice() throws Exception {
+        return office.call();
+    }
 
     private static final IResourceRetriever OFFLINE = new IResourceRetriever() {
         @Override public InputStream getInputStreamByUrl(URL url) throws IOException {

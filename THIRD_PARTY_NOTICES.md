@@ -34,6 +34,7 @@ GCP Converter is distributed under the GNU GPL v3.0 (or later) and bundles the c
 | Bouncy Castle | Dependências criptográficas do iText | Licença Bouncy Castle (baseada na MIT) | https://www.bouncycastle.org/java.html |
 | SLF4J | Interface de logging das bibliotecas de documentos | MIT | https://www.slf4j.org |
 | jsdom | Processamento offline de HTML e dos leitores de e-books | MIT | https://github.com/jsdom/jsdom |
+| LibreOffice WebAssembly e conversor @matbee 2.7.2 | Importação local de DOC, XLS e PPT | MPL-2.0 | [Código do LibreOffice](https://git.libreoffice.org/core/+/refs/heads/libreoffice-24-8) · [Código e scripts de compilação WebAssembly](https://github.com/matbeedotcom/libreoffice-document-converter/tree/v2.7.2) |
 | FFmpeg e codecs compilados para Android | Vídeo, áudio e imagem | GPL-3.0-or-later para a compilação integrada, com avisos dos codecs | https://ffmpeg.org |
 
 ## Programas opcionais (não incluídos; usados se já estiverem instalados)

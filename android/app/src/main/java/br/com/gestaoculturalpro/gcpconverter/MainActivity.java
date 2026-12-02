@@ -44,6 +44,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -131,7 +132,10 @@ public final class MainActivity extends Activity {
         String folder = preferences.getString("folder", null);
         if (folder != null) destination = Uri.parse(folder);
         try (InputStream stream = getAssets().open("formats.json")) {
-            catalog = new JSONObject(new String(stream.readAllBytes(), StandardCharsets.UTF_8));
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            for (int count; (count = stream.read(buffer)) != -1;) bytes.write(buffer, 0, count);
+            catalog = new JSONObject(new String(bytes.toByteArray(), StandardCharsets.UTF_8));
         } catch (Exception error) {
             finish();
             throw new IllegalStateException("Catálogo de conversão indisponível.", error);
