@@ -14,7 +14,12 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
+import java.util.ArrayDeque;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 /** Copies Storage Access Framework documents into and out of a private conversion job. */
 public final class ConversionStorage {
@@ -22,6 +27,42 @@ public final class ConversionStorage {
 
     public ConversionStorage(Context context) {
         resolver = context.getContentResolver();
+    }
+
+    public Map<Uri, String> listDocuments(Uri folder, Set<String> extensions) throws IOException {
+        ArrayDeque<String> pending = new ArrayDeque<>();
+        pending.add(DocumentsContract.getTreeDocumentId(folder));
+        Set<String> visited = new HashSet<>();
+        Map<Uri, String> documents = new LinkedHashMap<>();
+        String[] columns = { DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE };
+        while (!pending.isEmpty()) {
+            String parent = pending.removeFirst();
+            if (!visited.add(parent)) continue;
+            Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(folder, parent);
+            try (Cursor cursor = resolver.query(children, columns, null, null, null)) {
+                if (cursor == null) throw new IOException("Não foi possível ler a pasta selecionada.");
+                while (cursor.moveToNext()) {
+                    String id = cursor.getString(0);
+                    String name = safeName(cursor.getString(1));
+                    if (id == null) continue;
+                    if (DocumentsContract.Document.MIME_TYPE_DIR.equals(cursor.getString(2))) {
+                        pending.addLast(id);
+                    } else if (name != null && extensions.contains(extension(name))) {
+                        documents.put(DocumentsContract.buildDocumentUriUsingTree(folder, id), name);
+                    }
+                }
+                if (cursor.getExtras().getBoolean(DocumentsContract.EXTRA_LOADING)) {
+                    throw new IOException("A pasta ainda está sendo carregada. Selecione-a novamente.");
+                }
+            }
+        }
+        return documents;
+    }
+
+    public static String extension(String name) {
+        int dot = name.lastIndexOf('.');
+        return dot < 0 ? "" : name.substring(dot + 1).toLowerCase(Locale.ROOT);
     }
 
     public File importDocument(Uri source, File jobDir) throws IOException {
@@ -45,9 +86,7 @@ public final class ConversionStorage {
 
     public Uri exportDocument(File source, Uri folder) throws IOException {
         String name = source.getName();
-        int dot = name.lastIndexOf('.');
-        String extension = dot < 0 ? "" : name.substring(dot + 1).toLowerCase(Locale.ROOT);
-        String mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension);
+        String mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension(name));
         Uri parent = DocumentsContract.buildDocumentUriUsingTree(
                 folder, DocumentsContract.getTreeDocumentId(folder));
         Uri result = DocumentsContract.createDocument(resolver, parent,
@@ -74,17 +113,20 @@ public final class ConversionStorage {
         try (Cursor cursor = resolver.query(
                 source, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
             if (cursor != null && cursor.moveToFirst()) {
-                String raw = cursor.getString(0);
-                if (raw != null) {
-                    String name = raw.replaceAll("[/\\\\\\p{Cntrl}]", "_").trim();
-                    if (!name.isEmpty() && !name.equals(".") && !name.equals("..")) return name;
-                }
+                String name = safeName(cursor.getString(0));
+                if (name != null) return name;
             }
         }
         String mime = resolver.getType(source);
         String extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime);
         if (extension != null) return "arquivo." + extension;
         throw new IOException("O provedor não informou o nome ou o formato do arquivo.");
+    }
+
+    private static String safeName(String raw) {
+        if (raw == null) return null;
+        String name = raw.replaceAll("[/\\\\\\p{Cntrl}]", "_").trim();
+        return name.isEmpty() || name.equals(".") || name.equals("..") ? null : name;
     }
 
     private static void copy(InputStream input, OutputStream output) throws IOException {

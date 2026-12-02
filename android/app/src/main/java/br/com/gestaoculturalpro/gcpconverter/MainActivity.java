@@ -48,8 +48,10 @@ import java.io.File;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
@@ -58,6 +60,7 @@ public final class MainActivity extends Activity {
     private static final int PICK_FILES = 1;
     private static final int PICK_FOLDER = 2;
     private static final int INSTALL_PERMISSION = 3;
+    private static final int PICK_SOURCE_FOLDER = 4;
     private static final String[] CATEGORIES = { "video", "audio", "image", "document", "ebook", "fiscal", "compress" };
     private static final String[] LABELS = { "Vídeo", "Áudio", "Imagem", "Documentos", "E-books", "Notas fiscais", "Compactar" };
     private static final String[] DEFAULTS = { "mp4", "mp3", "webp", "pdf", "epub", "pdf", "same" };
@@ -304,6 +307,7 @@ public final class MainActivity extends Activity {
     private void buildFiles(LinearLayout panel) {
         panel.addView(label("Arquivos", 18, TEXT, true));
         panel.addView(button("Selecionar arquivos", false, this::pickFiles), spaced());
+        panel.addView(button("Importar pasta", false, this::pickSourceFolder), spaced());
         if (selected.isEmpty()) {
             panel.addView(label("Nenhum arquivo selecionado.", 14, MUTED, false));
         } else {
@@ -502,12 +506,9 @@ public final class MainActivity extends Activity {
             return;
         }
         if (selected.isEmpty()) return;
-        JSONArray supported = catalog.optJSONObject("categories").optJSONObject(category).optJSONArray("inputs");
-        java.util.HashSet<String> extensions = new java.util.HashSet<>();
-        for (int i = 0; i < supported.length(); i++) extensions.add(supported.optString(i));
+        Set<String> extensions = sourceExtensions();
         for (String name : selected.values()) {
-            int dot = name.lastIndexOf('.');
-            if (dot < 0 || !extensions.contains(name.substring(dot + 1).toLowerCase(java.util.Locale.ROOT))) {
+            if (!extensions.contains(ConversionStorage.extension(name))) {
                 toast("Formato incompatível com a categoria: " + name);
                 return;
             }
@@ -518,6 +519,13 @@ public final class MainActivity extends Activity {
         session.start(new ArrayList<>(selected.keySet()), destination, category, target, submitted);
         tab = "queue";
         buildScreen();
+    }
+
+    private Set<String> sourceExtensions() {
+        JSONArray supported = catalog.optJSONObject("categories").optJSONObject(category).optJSONArray("inputs");
+        Set<String> extensions = new HashSet<>();
+        for (int i = 0; i < supported.length(); i++) extensions.add(supported.optString(i));
+        return extensions;
     }
 
     private void pickFiles() {
@@ -534,6 +542,37 @@ public final class MainActivity extends Activity {
         startActivityForResult(intent, PICK_FOLDER);
     }
 
+    private void pickSourceFolder() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivityForResult(intent, PICK_SOURCE_FOLDER);
+    }
+
+    private void loadSourceFolder(Uri folder) {
+        String requestedCategory = category;
+        Set<String> extensions = sourceExtensions();
+        background.execute(() -> {
+            try {
+                Map<Uri, String> files = new ConversionStorage(this).listDocuments(folder, extensions);
+                runOnUiThread(() -> {
+                    if (isDestroyed()) return;
+                    if (!category.equals(requestedCategory)) {
+                        toast("A categoria mudou. Selecione novamente a pasta de origem.");
+                    } else if (files.isEmpty()) {
+                        toast("A pasta não contém arquivos compatíveis com esta categoria.");
+                    } else {
+                        selected.putAll(files);
+                        buildScreen();
+                    }
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    if (!isDestroyed()) toast("Não foi possível ler a pasta de origem.");
+                });
+            }
+        });
+    }
+
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
@@ -542,6 +581,7 @@ public final class MainActivity extends Activity {
             return;
         }
         if (result != RESULT_OK || data == null) return;
+        if (request == PICK_SOURCE_FOLDER && data.getData() != null) loadSourceFolder(data.getData());
         if (request == PICK_FOLDER && data.getData() != null) {
             Uri uri = data.getData();
             int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);

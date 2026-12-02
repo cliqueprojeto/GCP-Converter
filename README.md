@@ -87,6 +87,8 @@ Baixe o arquivo do seu sistema na [página da última versão](https://github.co
 | **Fedora, openSUSE, RHEL** | `GCP-Converter-x.y.z-x86_64.rpm` | Dê dois cliques e escolha **Instalar**. |
 | **Qualquer Linux** | `GCP-Converter-x.y.z-x86_64.AppImage` | Torne executável e dê dois cliques. |
 
+**Android para celulares e tablets está em desenvolvimento.** O instalador oficial será disponibilizado na página de versões após a validação dos formatos e das atualizações pelo aplicativo. [Releases do GitHub](https://github.com/cliqueprojeto/GCP-Converter/releases)
+
 <details>
 <summary><b>Instalar pelo terminal (Linux)</b></summary>
 
