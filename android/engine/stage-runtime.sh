@@ -15,6 +15,27 @@ esac
 mkdir "$stage"
 cp "$root/"{package.json,package-lock.json,LICENSE,THIRD_PARTY_NOTICES.md} "$stage/"
 npm ci --prefix "$stage" --omit=dev --ignore-scripts --no-audit --no-fund --os=android --cpu="$2"
+# fflate's JavaScript ZIP decoder produced invalid EPUB entries in the embedded
+# Android runtime. Keep its central-directory reader and use Node's native zlib
+# for the compressed entries. Match the locked implementation during staging.
+node - "$stage" <<'NODE'
+const fs = require('node:fs');
+const path = require('node:path');
+const zip = path.join(process.argv[2], 'node_modules/fflate/lib/node.cjs');
+const source = fs.readFileSync(zip, 'utf8');
+const original = 'files[fn] = inflateSync(data.subarray(b, b + sc), { out: new u8(su) });';
+if (source.split(original).length !== 2) {
+  throw new Error('A implementação de unzipSync mudou. Reveja a integração do zlib no Android.');
+}
+const native = `{
+                const expanded = require('node:zlib').inflateRawSync(data.subarray(b, b + sc), {
+                    maxOutputLength: Math.max(su, 1)
+                });
+                if (expanded.length !== su) err(13, 'invalid decompressed ZIP entry size');
+                files[fn] = new u8(expanded.buffer, expanded.byteOffset, expanded.byteLength);
+            }`;
+fs.writeFileSync(zip, source.replace(original, native));
+NODE
 mkdir -p "$stage/android/engine" "$stage/electron" "$stage/src"
 cp "$root/android/engine/"{runtime.cjs,legacy-office.cjs,legacy-office-worker.cjs,palm-books.cjs,azw3.cjs,kf8-index.cjs} "$stage/android/engine/"
 cp -R "$root/electron/engines" "$stage/electron/"
