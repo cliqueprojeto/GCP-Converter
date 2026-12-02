@@ -7,6 +7,7 @@ import com.caoccao.javet.enums.V8AwaitMode;
 import com.caoccao.javet.interop.NodeRuntime;
 import com.caoccao.javet.interop.V8Host;
 import com.caoccao.javet.node.modules.NodeModuleModule;
+import com.caoccao.javet.values.reference.V8ValueObject;
 import com.caoccao.javet.values.reference.V8ValuePromise;
 
 import java.io.File;
@@ -23,9 +24,16 @@ public final class NodeEngine implements AutoCloseable {
     private final File temporaryDir;
     private final File nativeLibDir;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final AndroidDocumentRenderer documentRenderer;
     private NodeRuntime runtime;
 
     public NodeEngine(File engineRoot, File temporaryDir, File nativeLibDir) {
+        this(engineRoot, temporaryDir, nativeLibDir, null);
+    }
+
+    public NodeEngine(File engineRoot, File temporaryDir, File nativeLibDir,
+            AndroidDocumentRenderer documentRenderer) {
+        this.documentRenderer = documentRenderer;
         this.engineRoot = engineRoot;
         this.temporaryDir = temporaryDir;
         this.nativeLibDir = nativeLibDir;
@@ -59,9 +67,15 @@ public final class NodeEngine implements AutoCloseable {
         boolean started = false;
         try {
             candidate.getNodeModule(NodeModuleModule.class).setRequireRootDirectory(engineRoot);
+            if (documentRenderer != null) {
+                try (V8ValueObject bridge = candidate.createV8ValueObject()) {
+                    bridge.bind(documentRenderer);
+                    candidate.getGlobalObject().set("gcpDocumentBridge", bridge);
+                }
+            }
             candidate.getExecutor("globalThis.gcpEngineRequest = require('./android/engine/runtime.cjs')("
                     + JSONObject.quote(temporaryDir.getAbsolutePath()) + ", "
-                    + JSONObject.quote(nativeLibDir.getAbsolutePath()) + ")").executeVoid();
+                    + JSONObject.quote(nativeLibDir.getAbsolutePath()) + ", globalThis.gcpDocumentBridge)").executeVoid();
             runtime = candidate;
             started = true;
         } finally {

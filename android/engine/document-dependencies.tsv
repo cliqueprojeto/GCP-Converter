@@ -1,0 +1,18 @@
+# SHA-256	Maven Central path
+8cd5df57949c57f6e784fe14bbff6c61319b352729111bcf16182ca379e59bb5	com/itextpdf/html2pdf/6.3.4/html2pdf-6.3.4.jar
+be77b3b549feedcc1584e17559140aaa5d5a33ab529487f0858a7e971c09888c	com/itextpdf/android/kernel-android/9.8.0/kernel-android-9.8.0.jar
+ee6c7c9330b1967cd6bfbda2ee95fb9b789719598c11f3f5a61f8f4820e20171	com/itextpdf/android/io-android/9.8.0/io-android-9.8.0.jar
+17aa68cdcb00763003af9df1094668ea20f8a4a7ce94f32bb2698f27624bd3a4	com/itextpdf/android/commons-android/9.8.0/commons-android-9.8.0.jar
+7f2bc9c2aa4064f5eade0c0fff872233f7eab792144ff2ccae086d910bf0d5b7	com/itextpdf/android/layout-android/9.8.0/layout-android-9.8.0.jar
+c389965e2b0fb05f47aa38aa2409ac3e1b395461040cba4a8c41a0d52ca86906	com/itextpdf/android/forms-android/9.8.0/forms-android-9.8.0.jar
+2a4546bec4c84b8d7710a0374ea5052db475ac49e014e80a938d463c4d4760b5	com/itextpdf/android/svg-android/9.8.0/svg-android-9.8.0.jar
+43013ac9d63b27c50889d595f73fa4485c2b1891477620eab601f6fccb596536	com/itextpdf/android/styled-xml-parser-android/9.8.0/styled-xml-parser-android-9.8.0.jar
+6df7783183eaf6a87cc3287073f57d48ec034d8e705d8541f44c68e49d53a228	com/itextpdf/android/hyph-android/9.8.0/hyph-android-9.8.0.jar
+3775a7cb0e8ed74c218893e4ad61e0ddf78c6f7d0e38c9a958f7eac20e43a208	com/itextpdf/android/pdfa-android/9.8.0/pdfa-android-9.8.0.jar
+e33deb4bbaa38de7f31bc0e3472a9ed53338ddbadb5274b9c7039510de70e68c	com/itextpdf/android/pdfua-android/9.8.0/pdfua-android-9.8.0.jar
+8f5c54ac648a4e709049923cf64d6a92e5ac526e51e9799b5cef464ed43a7b26	com/itextpdf/android/bouncy-castle-connector-android/9.8.0/bouncy-castle-connector-android-9.8.0.jar
+bf8e555b5e5479e21056fb4c4a453df2487bf0b97dd392936f237bf31ebdf9c5	com/itextpdf/android/bouncy-castle-adapter-android/9.8.0/bouncy-castle-adapter-android-9.8.0.jar
+0818930dc8d7debb403204611691da58e49d42c50b6ffcfdce02dadb7c3c2b6c	org/slf4j/slf4j-api/2.0.9/slf4j-api-2.0.9.jar
+fc50334d4d87b4272e72fa95ca748ead05bdef02ef760a5b13f64ffee317cd81	org/bouncycastle/bcprov-jdk15to18/1.86/bcprov-jdk15to18-1.86.jar
+cf70d32101e53c3f92d55ba5c5f1329af51a9a44057fd21e81e20cfd6cd64953	org/bouncycastle/bcpkix-jdk15to18/1.86/bcpkix-jdk15to18-1.86.jar
+e72ef8a0fcad295207529b268ee02eb72acc7c83ec2e3a9df90cbed9380e3990	org/bouncycastle/bcutil-jdk15to18/1.86/bcutil-jdk15to18-1.86.jar

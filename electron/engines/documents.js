@@ -15,6 +15,9 @@ const os = require('os');
 const { spawn } = require('child_process');
 const { detect } = require('./tools');
 
+let documentRenderer;
+function setDocumentRenderer(renderer) { documentRenderer = renderer; }
+
 let gcpPdf = null;
 const G = () => (gcpPdf ||= require('./gcp-pdf'));
 const B = {
@@ -111,6 +114,7 @@ function pageCssFor(o = {}) {
 
 /** HTML → PDF com o Chromium (mesma configuração do GCP-PDF: janela oculta, sem scripts). */
 async function htmlToPdf(html, options = {}) {
+  if (documentRenderer) return documentRenderer.print(html, options);
   const folder = await fsp.mkdtemp(path.join(os.tmpdir(), 'gcp-conv-html-'));
   const file = path.join(folder, 'documento.html');
   const { BrowserWindow } = require('electron');
@@ -128,6 +132,7 @@ async function htmlToPdf(html, options = {}) {
 
 /** HTML → PDF com tamanho de página próprio (bobina 80 mm de NFC-e e CF-e SAT). */
 async function htmlToPdfSized(html, widthMm, heightMm) {
+  if (documentRenderer) return documentRenderer.print(html, { widthMm, heightMm: Math.max(40, heightMm) });
   const folder = await fsp.mkdtemp(path.join(os.tmpdir(), 'gcp-conv-html-'));
   const file = path.join(folder, 'documento.html');
   const { BrowserWindow } = require('electron');
@@ -175,18 +180,27 @@ async function withPage(html, fn, { webSecurity = true, file: pageFile } = {}) {
 }
 
 const BLOCKS_JS = () => fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'engine', 'blocks.js'), 'utf8');
+function evaluateHtml(html, script) {
+  if (documentRenderer) return documentRenderer.evaluate(html, script);
+  return withPage(html, (win) => win.webContents.executeJavaScript(script));
+}
 async function htmlToBlocks(fullHtml) {
-  return withPage(fullHtml, (win) => win.webContents.executeJavaScript(BLOCKS_JS()));
+  return evaluateHtml(fullHtml, BLOCKS_JS());
 }
 async function htmlToText(fullHtml) {
-  return withPage(fullHtml, (win) => win.webContents.executeJavaScript('document.body.innerText'));
+  return evaluateHtml(fullHtml, 'document.body.innerText');
 }
 async function htmlToXhtml(fullHtml) {
-  return withPage(fullHtml, (win) => win.webContents.executeJavaScript(`(function(){document.querySelectorAll('script').forEach(s=>s.remove());return new XMLSerializer().serializeToString(document.body);})()`));
+  return evaluateHtml(fullHtml, `(function(){document.querySelectorAll('script').forEach(s=>s.remove());return new XMLSerializer().serializeToString(document.body);})()`);
 }
 
 /** Lê MOBI, AZW, AZW3 e FB2 com o leitor embutido (foliate-js no Chromium). */
 async function readWithFoliate(input, kind) {
+  if (documentRenderer) {
+    const result = await documentRenderer.readBook(input, kind);
+    if (!result.ok) throw new Error(result.error);
+    return result;
+  }
   const page = path.join(__dirname, '..', '..', 'src', 'engine', 'reader.html');
   return withPage(null, async (win) => {
     for (let i = 0; i < 100; i++) {
@@ -211,7 +225,14 @@ async function inlineLocalImages(html, baseDir) {
     let src = m[2];
     if (!/^(data:|https?:)/i.test(src)) {
       try {
-        const p = src.startsWith('file:') ? require('url').fileURLToPath(src) : path.resolve(baseDir, decodeURIComponent(src));
+        let p = src.startsWith('file:') ? require('url').fileURLToPath(src) : path.resolve(baseDir, decodeURIComponent(src));
+        if (documentRenderer) {
+          p = await fsp.realpath(p);
+          const relative = path.relative(await fsp.realpath(baseDir), p);
+          if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) {
+            throw new Error('Imagem fora da pasta privada do documento.');
+          }
+        }
         const ext = path.extname(p).slice(1).toLowerCase().replace('jpg', 'jpeg').replace('svg', 'svg+xml');
         src = `data:image/${ext};base64,${(await fsp.readFile(p)).toString('base64')}`;
       } catch {}
@@ -314,13 +335,12 @@ async function tmpFile(ext) {
 
 /** Qualquer formato → PDF (bytes). */
 async function toPdf(input, inExt, o = {}, signal) {
-  const g = G();
   if (inExt === 'pdf') return new Uint8Array(await fsp.readFile(input));
   if (inExt === 'xml') return fiscalToPdf(input);
   // Mesma cadeia do GCP-PDF: Office (Windows) → LibreOffice → motor interno (DOCX/XLSX/TXT/imagens)
   if (GCP_IN.includes(inExt)) {
     try {
-      const r = await g.readInputDocument(input, htmlToPdf);
+      const r = await G().readInputDocument(input, htmlToPdf);
       return r.bytes;
     } catch (e) {
       cancelled(signal);
@@ -352,7 +372,7 @@ async function toPdf(input, inExt, o = {}, signal) {
     return htmlToPdf(wrapHtml(b.html, b.title, `${b.css}\nbody{line-height:1.5}`, pageCssFor(o)));
   }
   if (COMIC.includes(inExt)) {
-    const c = await g.readComic(new Uint8Array(await fsp.readFile(input)), path.basename(input));
+    const c = await G().readComic(new Uint8Array(await fsp.readFile(input)), path.basename(input));
     const { PDFDocument } = require('pdf-lib');
     const pdf = await PDFDocument.create();
     for (const p of c.pages) {
@@ -369,7 +389,7 @@ async function toPdf(input, inExt, o = {}, signal) {
   }
   if (IMG.includes(inExt)) {
     const png = await imageToPng(input);
-    try { return (await g.readInputDocument(png, htmlToPdf)).bytes; } finally { fsp.rm(png, { force: true }).catch(() => {}); }
+    try { return (await G().readInputDocument(png, htmlToPdf)).bytes; } finally { fsp.rm(png, { force: true }).catch(() => {}); }
   }
   const s = await semantic(input, inExt, signal);
   return htmlToPdf(wrapHtml(s.html, s.title, s.css, pageCssFor(o)));
@@ -508,6 +528,7 @@ async function convertDocument(job, output, onProgress, signal) {
 
 /** Texto de um PDF (com o motor do GCP-PDF; recupera o texto linha a linha se necessário). */
 async function pdfText(input) {
+  if (documentRenderer) return documentRenderer.pdfText(input);
   const bytes = new Uint8Array(await fsp.readFile(input));
   const r = await G().convertPdf(bytes, { format: 'txt' });
   const text = Buffer.from(r.bytes).toString('utf8');
@@ -537,24 +558,41 @@ async function pdfText(input) {
 
 /** PDF → imagens (uma por página), com o renderizador do GCP-PDF. */
 async function pdfToImages(input, outBase, ext, o = {}, onProgress, signal) {
-  const bytes = new Uint8Array(await fsp.readFile(input));
-  const pdf = await G().loadPdf(new Uint8Array(bytes));
-  const n = pdf.numPages;
-  await pdf.loadingTask.destroy();
+  const bytes = !documentRenderer && new Uint8Array(await fsp.readFile(input));
+  let n;
+  if (documentRenderer) {
+    n = documentRenderer.pdfPageCount(input);
+  } else {
+    const pdf = await G().loadPdf(new Uint8Array(bytes));
+    n = pdf.numPages;
+    await pdf.loadingTask.destroy();
+  }
   const dpi = parseInt(o.dpi, 10) || 150;
   const outs = [];
   const { runFfmpeg } = require('./media');
   for (let i = 0; i < n; i++) {
     cancelled(signal);
-    const [page] = await G().renderPdfPages(new Uint8Array(bytes), [i], dpi, () => {});
     const target = n === 1 ? `${outBase}.${ext}` : `${outBase}-${String(i + 1).padStart(3, '0')}.${ext}`;
-    if (ext === 'png') await fsp.writeFile(target, Buffer.from(page.bytes));
-    else {
-      const tmp = path.join(os.tmpdir(), `gcp-page-${Date.now()}-${i}.png`);
-      await fsp.writeFile(tmp, Buffer.from(page.bytes));
-      const q = parseInt(o.quality, 10) || 88;
-      const args = ext === 'jpg' ? ['-frames:v', '1', '-q:v', String(Math.round(31 - (q / 100) * 29))] : ext === 'webp' ? ['-frames:v', '1', '-c:v', 'libwebp', '-quality', String(q)] : ['-frames:v', '1'];
-      try { await runFfmpeg({ input: tmp, output: target, args }); } finally { fsp.rm(tmp, { force: true }).catch(() => {}); }
+    const raster = ext === 'png' ? target : path.join(os.tmpdir(), `gcp-page-${require('node:crypto').randomUUID()}.png`);
+    const writePage = async () => {
+      if (documentRenderer) {
+        documentRenderer.renderPdfPage(input, i, dpi, raster);
+      } else {
+        const [page] = await G().renderPdfPages(new Uint8Array(bytes), [i], dpi, () => {});
+        await fsp.writeFile(raster, Buffer.from(page.bytes));
+      }
+    };
+    if (ext === 'png') {
+      await writePage();
+    } else {
+      try {
+        await writePage();
+        const q = parseInt(o.quality, 10) || 88;
+        const args = ext === 'jpg' ? ['-frames:v', '1', '-q:v', String(Math.round(31 - (q / 100) * 29))] : ext === 'webp' ? ['-frames:v', '1', '-c:v', 'libwebp', '-quality', String(q)] : ['-frames:v', '1'];
+        await runFfmpeg({ input: raster, output: target, args, signal });
+      } finally {
+        fsp.rm(raster, { force: true }).catch(() => {});
+      }
     }
     outs.push(target);
     onProgress && onProgress((i + 1) / n);
@@ -715,4 +753,4 @@ async function zipFiles(inputs, output, level = 6, onProgress) {
   });
 }
 
-module.exports = { plan, convertDocument, compressPdf, mergePdfs, zipFiles, imagesToPdf, htmlToPdf, pdfToImages, toPdf, LABEL };
+module.exports = { setDocumentRenderer, plan, convertDocument, compressPdf, mergePdfs, zipFiles, imagesToPdf, htmlToPdf, pdfToImages, toPdf, LABEL };

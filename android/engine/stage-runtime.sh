@@ -13,9 +13,16 @@ case "$2" in
 esac
 
 mkdir "$stage"
-cp "$root/package.json" "$root/package-lock.json" "$stage/"
+cp "$root/"{package.json,package-lock.json,LICENSE,THIRD_PARTY_NOTICES.md} "$stage/"
 npm ci --prefix "$stage" --omit=dev --ignore-scripts --no-audit --no-fund --os=android --cpu="$2"
 mkdir -p "$stage/android/engine" "$stage/electron" "$stage/src"
 cp "$root/android/engine/runtime.cjs" "$stage/android/engine/"
 cp -R "$root/electron/engines" "$stage/electron/"
+cp "$root/electron/jobs.js" "$stage/electron/"
 cp -R "$root/src/engine" "$root/src/shared" "$stage/src/"
+dom="$stage/android/engine/dom"
+mkdir -p "$dom"
+cp "$root/android/engine/dom/"{index.cjs,package.json,package-lock.json} "$dom/"
+npm ci --prefix "$dom" --ignore-scripts --omit=optional --no-audit --no-fund --os=android --cpu="$2"
+"$root/node_modules/.bin/esbuild" "$root/src/engine/reader.mjs" --bundle --platform=browser --format=iife \
+  --outfile="$dom/reader.bundle.js"

@@ -25,6 +25,17 @@ GCP Converter is distributed under the GNU GPL v3.0 (or later) and bundles the c
 | Lucide | Ícones da interface | ISC | https://lucide.dev |
 | Inter (Rasmus Andersson) | Fonte da interface | SIL Open Font License 1.1 | https://rsms.me/inter |
 
+## Componentes do motor Android
+
+| Componente | Uso | Licença | Site |
+|---|---|---|---|
+| Javet · Node.js · V8 | Execução local dos motores compartilhados | Apache-2.0 · MIT · BSD-3-Clause, com avisos de dependências | https://github.com/caoccao/Javet |
+| iText Core para Android · pdfHTML | Renderização de HTML em PDF com texto selecionável | AGPL-3.0 | https://github.com/itext/itext-java · https://github.com/itext/itext-pdfhtml-java |
+| Bouncy Castle | Dependências criptográficas do iText | Licença Bouncy Castle (baseada na MIT) | https://www.bouncycastle.org/java.html |
+| SLF4J | Interface de logging das bibliotecas de documentos | MIT | https://www.slf4j.org |
+| jsdom | Processamento offline de HTML e dos leitores de e-books | MIT | https://github.com/jsdom/jsdom |
+| FFmpeg e codecs compilados para Android | Vídeo, áudio e imagem | GPL-3.0-or-later para a compilação integrada, com avisos dos codecs | https://ffmpeg.org |
+
 ## Programas opcionais (não incluídos; usados se já estiverem instalados)
 
 | Motor | Licença | Site |

@@ -2,13 +2,16 @@
 
 const fs = require('node:fs/promises');
 const { realpathSync } = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { CATEGORIES, findTarget } = require('../../src/shared/formats');
 
-module.exports = function createEngine(workingDir, nativeLibDir) {
+module.exports = function createEngine(workingDir, nativeLibDir, bridge) {
   const temporaryDir = realpathSync(workingDir);
   // Node resolves the N-API addon using its packaged Android library.
   process.env.TMPDIR = temporaryDir;
+  // The embedded Android runtime can retain /tmp from process initialization.
+  os.tmpdir = () => temporaryDir;
   process.env.GCP_NO_EXTERNAL = '1';
   const ffmpeg = path.join(nativeLibDir, 'libgcp_ffmpeg.so');
   const canvas = path.join(nativeLibDir, 'libgcp_canvas.so');
@@ -19,6 +22,27 @@ module.exports = function createEngine(workingDir, nativeLibDir) {
       require.extensions['.node'](addon, filename);
     };
     process.env.NAPI_RS_NATIVE_LIBRARY_PATH = canvas;
+  }
+
+  if (bridge) {
+    const documents = require('../../electron/engines/documents');
+    documents.setDocumentRenderer({
+      print: async (html, options) => {
+        const folder = await fs.mkdtemp(path.join(temporaryDir, '.print-'));
+        const output = path.join(folder, 'document.pdf');
+        try {
+          bridge.print(html, JSON.stringify(options), output);
+          return new Uint8Array(await fs.readFile(output));
+        } finally {
+          await fs.rm(folder, { recursive: true, force: true });
+        }
+      },
+      evaluate: (html, script) => require('./dom/index.cjs').evaluate(html, script),
+      readBook: (input, kind) => require('./dom/index.cjs').readBook(input, kind),
+      pdfText: (input) => bridge.pdfText(input),
+      pdfPageCount: (input) => bridge.pdfPageCount(input),
+      renderPdfPage: (input, index, dpi, destination) => bridge.renderPdfPage(input, index, dpi, destination)
+    });
   }
 
   async function inputFile(file) {
@@ -79,6 +103,51 @@ module.exports = function createEngine(workingDir, nativeLibDir) {
     }
   }
 
+  async function rasterizeSvg(input, options = {}) {
+    if (!bridge) throw new Error('Renderizador SVG indisponível.');
+    const output = path.join(temporaryDir, `gcp-svg-${require('node:crypto').randomUUID()}.png`);
+    try {
+      bridge.rasterizeSvg(input, output, Number.parseInt(options.svgSize, 10) || 1024);
+      return output;
+    } catch (error) {
+      await fs.rm(output, { force: true }).catch(() => {});
+      throw error;
+    }
+  }
+
+  async function batch(args, signal) {
+    const { files, category, target, options, lang, concurrency, keepMetadata, namePattern } = args;
+    if (!Object.hasOwn(CATEGORIES, category) || !findTarget(category, target)
+        || !Array.isArray(files) || files.length === 0 || typeof args.outputDir !== 'string') {
+      throw new Error('Lote de conversão inválido.');
+    }
+    const sources = await Promise.all(files.map(inputFile));
+    if (sources.some((source) => !CATEGORIES[category].inputs.includes(path.extname(source).slice(1).toLowerCase()))) {
+      throw new Error('Um arquivo não é compatível com a categoria do lote.');
+    }
+    const outputDir = path.dirname(await outputFile(path.join(args.outputDir, 'result')));
+    if (sources.some((source) => path.dirname(source) === outputDir)) {
+      throw new Error('Escolha uma pasta privada de saída separada dos arquivos originais.');
+    }
+    const { JobQueue } = require('../../electron/jobs');
+    const queue = new JobQueue(() => ({
+      conflict: 'rename', hwAccel: 'none', concurrency, keepMetadata, namePattern
+    }), { rasterizeSvg });
+    const abort = () => queue.cancelAll();
+    signal.throwIfAborted();
+    signal.addEventListener('abort', abort, { once: true });
+    try {
+      await new Promise((resolve) => {
+        queue.once('idle', resolve);
+        queue.add({ files: sources, category, target, options, outputDir, lang });
+      });
+      signal.throwIfAborted();
+      return { jobs: queue.list() };
+    } finally {
+      signal.removeEventListener('abort', abort);
+    }
+  }
+
   async function execute(operation, args, signal) {
     switch (operation) {
       case 'version':
@@ -87,6 +156,8 @@ module.exports = function createEngine(workingDir, nativeLibDir) {
         return require('../../electron/engines/media').probe(await inputFile(args.input));
       case 'convert':
         return convert(args, signal);
+      case 'batch':
+        return batch(args, signal);
       default:
         throw new Error('Operação de conversão desconhecida.');
     }

@@ -5,7 +5,6 @@ const fsp = fs.promises;
 const path = require('path');
 const os = require('os');
 const { EventEmitter } = require('events');
-const { BrowserWindow } = require('electron');
 const { convertMedia, probe } = require('./engines/media');
 const docs = require('./engines/documents');
 const { findTarget } = require('../src/shared/formats');
@@ -13,9 +12,10 @@ const { findTarget } = require('../src/shared/formats');
 let seq = 0;
 
 class JobQueue extends EventEmitter {
-  constructor(getSettings) {
+  constructor(getSettings, { rasterizeSvg = renderSvg } = {}) {
     super();
     this.getSettings = getSettings;
+    this.rasterizeSvg = rasterizeSvg;
     this.jobs = new Map();
     this.running = new Set();
     this.reserved = new Set();
@@ -219,7 +219,7 @@ class JobQueue extends EventEmitter {
     if (job.kind === 'compress') return this._compress(job, out, onProgress, signal);
     if (job.kind === 'document' || job.kind === 'ebook' || job.kind === 'fiscal') return docs.convertDocument(job, out, onProgress, signal);
     if (job.kind === 'image' && job.inExt === 'svg') {
-      const png = await renderSvg(job.input, o);
+      const png = await this.rasterizeSvg(job.input, o);
       try {
         return await convertMedia({ ...job, input: png }, out, onProgress, signal);
       } finally {
@@ -268,8 +268,12 @@ class JobQueue extends EventEmitter {
       const t = { jpeg: 'jpg', jpg: 'jpg', jfif: 'jpg', png: 'png', webp: 'webp', avif: 'avif', gif: 'gif' }[job.ext] || 'png';
       const opts = { ...o, quality: q, maxSide: o.maxSide || (level === 'strong' ? '1920' : 'original') };
       if (t === 'png' && level !== 'light') opts.palette = true;
-      const input = job.inExt === 'svg' ? await renderSvg(job.input, o) : job.input;
-      return convertMedia({ ...job, input, kind: 'image', target: t, options: opts }, out, onProgress, signal);
+      const rasterized = job.inExt === 'svg' ? await this.rasterizeSvg(job.input, o) : null;
+      try {
+        return await convertMedia({ ...job, input: rasterized || job.input, kind: 'image', target: t, options: opts }, out, onProgress, signal);
+      } finally {
+        if (rasterized) fsp.rm(rasterized, { force: true }).catch(() => {});
+      }
     }
     // Documentos/e-books: ZIP individual
     return docs.zipFiles([job.input], out, 9, onProgress);
@@ -345,7 +349,13 @@ function resolveOutput(job, reserved = new Set()) {
   // Nunca sobrescreve o próprio arquivo de entrada.
   const same = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
   if (same(out, job.input)) out = path.join(job.outputDir, `${name}_${job.kind === 'compress' ? 'compact' : 'gcp'}.${job.ext}`);
-  const taken = (p) => fs.existsSync(p) || reserved.has(p);
+  const pages = job.kind === 'pdfimages' && fs.existsSync(job.outputDir)
+    ? fs.readdirSync(job.outputDir).filter((file) => file.endsWith('.' + job.ext)) : [];
+  const taken = (p) => {
+    if (fs.existsSync(p) || reserved.has(p)) return true;
+    const prefix = path.basename(p, '.' + job.ext) + '-';
+    return pages.some((file) => file.startsWith(prefix) && /^\d{3,}\.$/.test(file.slice(prefix.length, -job.ext.length)));
+  };
   if (!taken(out)) return out;
   if (job.conflict === 'overwrite' && !same(out, job.input) && !reserved.has(out)) return out;
   if (job.conflict === 'skip') return null;
@@ -368,6 +378,7 @@ async function renderSvg(file, o = {}) {
   const scale = target / Math.max(w, h);
   w = Math.round(w * scale);
   h = Math.round(h * scale);
+  const { BrowserWindow } = require('electron');
   const win = new BrowserWindow({ show: false, width: w, height: h, frame: false, transparent: true, useContentSize: true, webPreferences: { sandbox: true } });
   try {
     const html = `<html><body style="margin:0;background:transparent;overflow:hidden"><img src="data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}" style="width:${w}px;height:${h}px;display:block"></body></html>`;
