@@ -17,8 +17,8 @@ const { detect } = require('./tools');
 
 let documentRenderer;
 function setDocumentRenderer(renderer) { documentRenderer = renderer; }
-let legacyOffice;
-function setLegacyOfficeConverter(converter) { legacyOffice = converter; }
+let legacyConverters = new Map();
+function setLegacyConverters(converters) { legacyConverters = new Map(Object.entries(converters)); }
 
 let gcpPdf = null;
 const G = () => (gcpPdf ||= require('./gcp-pdf'));
@@ -36,8 +36,6 @@ const B = {
 
 const GCP_IN = ['docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'doc', 'xls', 'ppt', 'rtf', 'txt', 'xml', 'png', 'jpg', 'jpeg', 'webp', 'bmp'];
 const LEGACY = ['doc', 'xls', 'ppt', 'wpd', 'pages', 'key', 'numbers'];
-const LEGACY_OFFICE_OUTPUT = { doc: 'docx', xls: 'xlsx', ppt: 'pptx' };
-const hasLegacyOffice = (ext) => legacyOffice && Object.hasOwn(LEGACY_OFFICE_OUTPUT, ext);
 const SHEET = ['xlsx', 'ods', 'csv'];
 const SLIDE = ['pptx', 'odp'];
 const READER = ['mobi', 'azw', 'azw3', 'fb2'];
@@ -56,10 +54,11 @@ function plan(inExt, outExt, tools, kind) {
   inExt = String(inExt).toLowerCase();
   const has = (id) => tools[id] && tools[id].available;
   if (inExt === outExt || (inExt === 'htm' && outExt === 'html') || (inExt === 'markdown' && outExt === 'md')) return { engine: 'copy' };
-  if (CALIBRE_ONLY_OUT.includes(outExt) || CALIBRE_ONLY_IN.includes(inExt)) return has('calibre') ? { engine: 'calibre' } : { missing: ['calibre'] };
+  if (CALIBRE_ONLY_OUT.includes(outExt)) return has('calibre') ? { engine: 'calibre' } : { missing: ['calibre'] };
+  if (legacyConverters.has(inExt)) return { engine: 'builtin' };
+  if (CALIBRE_ONLY_IN.includes(inExt)) return has('calibre') ? { engine: 'calibre' } : { missing: ['calibre'] };
   if (inExt === 'xml') return outExt === 'pdf' ? { engine: 'builtin' } : { unsupported: true };
   if (LEGACY.includes(inExt)) {
-    if (hasLegacyOffice(inExt)) return { engine: 'builtin' };
     // Igual ao GCP-PDF: Microsoft Office (Windows) ou LibreOffice
     if (has('libreoffice') || process.platform === 'win32') return { engine: 'builtin' };
     return { missing: ['office'] };
@@ -338,11 +337,29 @@ async function tmpFile(ext) {
   return path.join(dir, `arquivo.${ext}`);
 }
 
+async function withNormalizedInput(input, inExt, adapter, signal, convert) {
+  const folder = await fsp.mkdtemp(path.join(os.tmpdir(), 'gcp-import-'));
+  try {
+    const normalized = path.join(folder, `${path.parse(input).name}.${adapter.modern}`);
+    await fsp.writeFile(normalized, await adapter.convert(input, inExt, adapter.modern, signal));
+    return await convert(normalized, adapter.modern);
+  } finally {
+    await fsp.rm(folder, { recursive: true, force: true });
+  }
+}
+
 /** Qualquer formato → PDF (bytes). */
 async function toPdf(input, inExt, o = {}, signal) {
   if (inExt === 'pdf') return new Uint8Array(await fsp.readFile(input));
   if (inExt === 'xml') return fiscalToPdf(input);
-  if (hasLegacyOffice(inExt)) return legacyOffice(input, inExt, 'pdf', signal);
+  const adapter = legacyConverters.get(inExt);
+  if (adapter) {
+    if (adapter.directPdf) return adapter.convert(input, inExt, 'pdf', signal);
+    return withNormalizedInput(input, inExt, adapter, signal, (file, ext) => toPdf(file, ext, o, signal));
+  }
+  if (documentRenderer?.officePdf && ['docx', 'xlsx', 'pptx'].includes(inExt)) {
+    return documentRenderer.officePdf(input, inExt, 'pdf', signal);
+  }
   // Mesma cadeia do GCP-PDF: Office (Windows) → LibreOffice → motor interno (DOCX/XLSX/TXT/imagens)
   if (GCP_IN.includes(inExt)) {
     try {
@@ -426,18 +443,13 @@ async function convertDocument(job, output, onProgress, signal) {
 
   if (p.engine === 'copy') return fsp.copyFile(job.input, output);
   if (p.engine === 'calibre') return viaCalibre(tools.calibre.path, job.input, output, o, signal, onProgress);
-  if (hasLegacyOffice(inExt) && out !== 'pdf') {
-    const modern = LEGACY_OFFICE_OUTPUT[inExt];
-    const bytes = await legacyOffice(job.input, inExt, modern, signal);
-    if (out === modern) return write(bytes);
-    const folder = await fsp.mkdtemp(path.join(os.tmpdir(), 'gcp-office-'));
-    try {
-      const input = path.join(folder, `${path.parse(job.input).name}.${modern}`);
-      await fsp.writeFile(input, bytes);
-      return await convertDocument({ ...job, input }, output, onProgress, signal);
-    } finally {
-      await fsp.rm(folder, { recursive: true, force: true });
+  const adapter = legacyConverters.get(inExt);
+  if (adapter && out !== 'pdf') {
+    if (out === adapter.modern || (out === 'txt' && adapter.text)) {
+      return write(await adapter.convert(job.input, inExt, out, signal));
     }
+    return withNormalizedInput(job.input, inExt, adapter, signal,
+      (input) => convertDocument({ ...job, input }, output, onProgress, signal));
   }
 
   // ---- PDF
@@ -471,9 +483,10 @@ async function convertDocument(job, output, onProgress, signal) {
 
   // ---- HTML (com o layout do documento original quando possível)
   if (out === 'html') {
-    if (inExt === 'docx') return fsp.writeFile(output, G().docxToHtml(new Uint8Array(await fsp.readFile(job.input))).html, 'utf8');
-    if (inExt === 'xlsx') return fsp.writeFile(output, await G().xlsxToHtml(new Uint8Array(await fsp.readFile(job.input))), 'utf8');
-    if (inExt === 'ods' || inExt === 'csv') return fsp.writeFile(output, B.sheets().sheetsToHtml(await B.sheets().readSheets(job.input, inExt), title), 'utf8');
+    const layoutCanvas = documentRenderer?.layoutCanvas !== false;
+    if (layoutCanvas && inExt === 'docx') return fsp.writeFile(output, G().docxToHtml(new Uint8Array(await fsp.readFile(job.input))).html, 'utf8');
+    if (layoutCanvas && inExt === 'xlsx') return fsp.writeFile(output, await G().xlsxToHtml(new Uint8Array(await fsp.readFile(job.input))), 'utf8');
+    if (SHEET.includes(inExt)) return fsp.writeFile(output, B.sheets().sheetsToHtml(await B.sheets().readSheets(job.input, inExt), title), 'utf8');
     if (SLIDE.includes(inExt)) return fsp.writeFile(output, B.slides().slidesToHtml(await readSlides(job.input, inExt)), 'utf8');
     const s = await semantic(job.input, inExt, signal);
     return fsp.writeFile(output, wrapHtml(s.html, s.title, s.css), 'utf8');
@@ -772,4 +785,4 @@ async function zipFiles(inputs, output, level = 6, onProgress) {
   });
 }
 
-module.exports = { setDocumentRenderer, setLegacyOfficeConverter, plan, convertDocument, compressPdf, mergePdfs, zipFiles, imagesToPdf, htmlToPdf, pdfToImages, toPdf, LABEL };
+module.exports = { setDocumentRenderer, setLegacyConverters, plan, convertDocument, compressPdf, mergePdfs, zipFiles, imagesToPdf, htmlToPdf, pdfToImages, toPdf, LABEL };

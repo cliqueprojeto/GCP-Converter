@@ -1,0 +1,9 @@
+{
+  "name": "gcp-converter-android-djvu",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "djvu-rs": "0.46.0",
+    "pngjs": "7.0.0"
+  }
+}

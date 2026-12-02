@@ -8,6 +8,7 @@ Use JDK 21, Node.js 22.13 ou posterior, Android SDK Platform 36, Build Tools 36.
 
 1. Rode `npm ci` na raiz. Defina `ANDROID_HOME` e `ANDROID_NDK_HOME` com os caminhos do SDK e do NDK.
 2. Prepare as fontes verificadas de FFmpeg, libogg, libvorbis, Opus, LAME, OpenCORE AMR, libwebp, x264, libvpx, libaom e x265. A compilação foi preparada com FFmpeg 7.1.3 e as fontes dos codecs do Debian trixie.
+   Para WordPerfect, prepare também as fontes verificadas de librevenge 0.0.5, libwpd 0.10.3 e os cabeçalhos do Boost 1.83.
 3. Baixe `com.caoccao.javet:javet-node-android-i18n:6.0.4` do Maven Central. O script de empacotamento confere o SHA-256 do AAR antes de usá-lo.
 4. Execute a preparação por arquitetura, usando pastas de trabalho fora do checkout.
 
@@ -17,12 +18,16 @@ android/engine/build-ffmpeg.sh arm64-v8a "$FFMPEG_SOURCE" "$WORK/codecs" "$WORK/
 android/engine/stage-runtime.sh "$WORK/runtime-arm64" arm64
 android/engine/stage-native-libraries.sh arm64-v8a "$JAVET_AAR" "$WORK/runtime-arm64" \
   "$WORK/ffmpeg/libgcp_ffmpeg.so" "$WORK/engine"
+android/engine/build-document-tools.sh arm64-v8a "$DOCUMENT_SOURCES" "$BOOST_INCLUDE" \
+  "$WORK/document-tools" "$WORK/engine"
 android/build-apk.sh debug "$WORK/engine" "$WORK/output" arm64-v8a
 ```
 
 Para validar em um emulador x86-64, use `x86_64` nos scripts de codecs, FFmpeg, empacotamento e APK. Em `stage-runtime.sh`, use `x64`. As duas arquiteturas podem ser empacotadas no mesmo APK quando preparadas na mesma pasta de motores.
 
 O empacotamento inclui a compilação WebAssembly do LibreOffice para documentos DOC, XLS e PPT. Ela usa o manifesto e o lockfile em `engine/office`, é igual nas duas arquiteturas e é extraída no armazenamento privado no primeiro uso desses formatos.
+
+O APK também inclui o leitor nativo de WordPerfect e o leitor WebAssembly de DjVu. DjVu pode gerar PDF com as imagens das páginas e TXT com a camada de texto embutida no original.
 
 A compilação `debug` usa o identificador `br.com.gestaoculturalpro.gcpconverter.debug`. A compilação `release` mantém o identificador oficial e usa o keystore configurado fora do repositório. Atualizações oficiais exigem código de versão maior e a mesma assinatura do aplicativo instalado.
 

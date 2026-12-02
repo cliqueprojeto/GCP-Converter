@@ -1,7 +1,7 @@
 'use strict';
 
 const fs = require('node:fs/promises');
-const { realpathSync } = require('node:fs');
+const { existsSync, realpathSync } = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { CATEGORIES, findTarget } = require('../../src/shared/formats');
@@ -15,8 +15,9 @@ module.exports = function createEngine(workingDir, nativeLibDir, bridge) {
   process.env.GCP_NO_EXTERNAL = '1';
   const ffmpeg = path.join(nativeLibDir, 'libgcp_ffmpeg.so');
   const canvas = path.join(nativeLibDir, 'libgcp_canvas.so');
+  const layoutCanvas = existsSync(canvas);
   process.env.GCP_ANDROID_FFMPEG = ffmpeg;
-  if (process.arch === 'arm64') {
+  if (layoutCanvas) {
     require.extensions['.so'] = (addon, filename) => {
       if (filename !== canvas) throw new Error('Biblioteca nativa fora do APK.');
       require.extensions['.node'](addon, filename);
@@ -26,10 +27,34 @@ module.exports = function createEngine(workingDir, nativeLibDir, bridge) {
 
   if (bridge) {
     const documents = require('../../electron/engines/documents');
+    const converters = {};
+    let convertOffice;
     if (typeof bridge.prepareOffice === 'function') {
-      documents.setLegacyOfficeConverter(require('./legacy-office.cjs')(() => bridge.prepareOffice()));
+      convertOffice = require('./legacy-office.cjs')(() => bridge.prepareOffice());
+      converters.doc = { modern: 'docx', convert: convertOffice, directPdf: true };
+      converters.xls = { modern: 'xlsx', convert: convertOffice, directPdf: true };
+      converters.ppt = { modern: 'pptx', convert: convertOffice, directPdf: true };
     }
+    const wordPerfect = path.join(nativeLibDir, 'libgcp_wpd.so');
+    if (existsSync(wordPerfect)) {
+      const execFile = require('node:util').promisify(require('node:child_process').execFile);
+      converters.wpd = {
+        modern: 'html',
+        convert: async (input, _from, _to, signal) => (await execFile(wordPerfect, [input], {
+          signal, encoding: 'buffer', maxBuffer: 64 * 1024 * 1024
+        })).stdout
+      };
+    }
+    converters.djvu = {
+      modern: 'pdf',
+      convert: (...args) => require('./djvu/index.cjs')(...args),
+      directPdf: true,
+      text: true
+    };
+    documents.setLegacyConverters(converters);
     documents.setDocumentRenderer({
+      layoutCanvas,
+      officePdf: layoutCanvas ? undefined : convertOffice,
       print: async (html, options) => {
         const folder = await fs.mkdtemp(path.join(temporaryDir, '.print-'));
         const output = path.join(folder, 'document.pdf');
