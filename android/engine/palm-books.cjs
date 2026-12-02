@@ -39,11 +39,50 @@ function decodeText(bytes) {
   catch { return new TextDecoder('windows-1252').decode(bytes); }
 }
 
+function readHaodoo(bytes, records, unicode, signal) {
+  // Haodoo's Unicode index still stores the chapter count as ASCII.
+  const decoder = new TextDecoder(unicode ? 'utf-16le' : 'big5');
+  const delimiter = Buffer.from(unicode ? [27, 0] : [27]);
+  const header = records[0];
+  const titleEnd = header.indexOf(delimiter);
+  let countStart = titleEnd + delimiter.length;
+  if (titleEnd < 0) throw new Error('Índice Haodoo incompleto.');
+  while (header.subarray(countStart, countStart + delimiter.length).equals(delimiter)) {
+    countStart += delimiter.length;
+  }
+  const countEnd = header.indexOf(delimiter, countStart);
+  const encodedCount = header.toString('ascii', countStart, countEnd < 0 ? header.length : countEnd).trim();
+  const count = Number(encodedCount);
+  if (!/^\d+$/.test(encodedCount) || count < 1 || count >= records.length) {
+    throw new Error('Quantidade de capítulos Haodoo inválida.');
+  }
+
+  const clean = (text) => text.replace(/\0+$/g, '').replace(/[\uFE10-\uFE4F]/g, (char) => char.normalize('NFKC')).trim();
+  const title = clean(decoder.decode(header.subarray(0, titleEnd)));
+  const index = countEnd < 0 ? '' : clean(decoder.decode(header.subarray(countEnd + delimiter.length)));
+  const chapterTitles = index.split(unicode ? /\r?\n/ : /\x1b+/).map(clean);
+  const author = bytes[35] === 2 ? clean(decoder.decode(bytes.subarray(0, unicode ? 34 : 35)).split('\0')[0]) : '';
+  const chapters = [];
+  let size = 0;
+  for (let number = 1; number <= count; number++) {
+    signal?.throwIfAborted();
+    const record = records[number];
+    size += record.length;
+    if (size > MAX_TEXT_BYTES) throw new Error('Texto Haodoo acima de 64 MiB.');
+    const heading = chapterTitles[number - 1] || '';
+    const lines = clean(decoder.decode(record)).split(/\r\n?|\n/);
+    if (heading && clean(lines[0]) === heading) lines.shift();
+    chapters.push({ heading, text: lines.join('\n') });
+  }
+  return { title, author, chapters };
+}
+
 function readPdb(bytes, signal) {
   if (bytes.length < 78) throw new Error('Cabeçalho PDB incompleto.');
   const type = bytes.toString('ascii', 60, 68);
   const palm = type === 'TEXtREAd';
-  if (!palm && type !== 'zTXTGPlm') throw new Error('Este tipo de e-book PDB ainda não é compatível.');
+  const haodoo = type === 'BOOKMTIT' || type === 'BOOKMTIU';
+  if (!palm && !haodoo && type !== 'zTXTGPlm') throw new Error('Este tipo de e-book PDB ainda não é compatível.');
   const count = bytes.readUInt16BE(76);
   const recordsEnd = 78 + 8 * count;
   if (count < 2 || recordsEnd > bytes.length || bytes.readUInt32BE(72)) {
@@ -58,6 +97,10 @@ function readPdb(bytes, signal) {
     previous = offset;
   }
   offsets.push(bytes.length);
+  if (haodoo) {
+    const records = offsets.slice(0, -1).map((offset, index) => bytes.subarray(offset, offsets[index + 1]));
+    return readHaodoo(bytes, records, type === 'BOOKMTIU', signal);
+  }
   const header = bytes.subarray(offsets[0], offsets[1]);
   if (header.length < (palm ? 16 : 32)) throw new Error('Metadados do livro PDB incompletos.');
   const version = header.readUInt16BE(0);
@@ -97,10 +140,17 @@ function readPdb(bytes, signal) {
 }
 
 module.exports = async (input, _from, target, signal) => {
-  const { title, text } = readPdb(await fs.readFile(input), signal);
+  const { title, text, author, chapters } = readPdb(await fs.readFile(input), signal);
   signal?.throwIfAborted();
-  if (target === 'txt') return Buffer.from(text, 'utf8');
-  const paragraphs = text.split(/\n[\t ]*\n/).map((part) => `<p>${esc(part).replace(/\n/g, '<br>')}</p>`).join('\n');
+  if (target === 'txt') {
+    return Buffer.from(text ?? chapters.map(({ heading, text }) => [heading, text].filter(Boolean).join('\n')).join('\n\n'), 'utf8');
+  }
+  const paragraphs = (body) => body.split(/\n[\t ]*\n/).map((part) => `<p>${esc(part).replace(/\n/g, '<br>')}</p>`).join('\n');
+  const body = chapters
+    ? chapters.map(({ heading, text }) => `${heading ? `<h1>${esc(heading)}</h1>` : ''}${paragraphs(text)}`).join('\n')
+    : paragraphs(text);
   const name = esc(title || path.parse(input).name);
-  return Buffer.from(`<!doctype html><html><head><meta charset="utf-8"><title>${name}</title></head><body>${paragraphs}</body></html>`, 'utf8');
+  const language = chapters ? ' lang="zh-TW"' : '';
+  const metadata = author ? `<meta name="author" content="${esc(author)}">` : '';
+  return Buffer.from(`<!doctype html><html${language}><head><meta charset="utf-8"><title>${name}</title>${metadata}</head><body>${body}</body></html>`, 'utf8');
 };

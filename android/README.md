@@ -29,7 +29,7 @@ O empacotamento inclui a compilação WebAssembly do LibreOffice para documentos
 
 O APK também inclui o leitor nativo de WordPerfect e o leitor WebAssembly de DjVu. DjVu pode gerar PDF com as imagens das páginas e TXT com a camada de texto embutida no original.
 
-O leitor de e-books PDB reconhece PalmDOC e zTXT e preserva a acentuação dos textos em UTF-8 ou Windows-1252. O Android também gera livros AZW3 no formato Kindle KF8, com sumário a partir dos títulos de capítulo, metadados e imagens JPEG, PNG, GIF e BMP.
+O leitor de e-books PDB reconhece PalmDOC e zTXT em UTF-8 ou Windows-1252, e Haodoo em Big5 ou UTF-16LE com títulos de capítulo. O Android também gera livros AZW3 no formato Kindle KF8, com sumário a partir dos títulos de capítulo, metadados e imagens JPEG, PNG, GIF e BMP.
 
 Pages, Numbers e Keynote usam um leitor nativo para gerar um OpenDocument intermediário. O motor WebAssembly converte esse resultado em PDF ou em DOCX, XLSX e PPTX, conforme o tipo do original.
 
