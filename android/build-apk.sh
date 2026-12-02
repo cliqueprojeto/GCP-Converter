@@ -59,8 +59,8 @@ else
 fi
 for abi in "${abis[@]}"; do
   mkdir -p "$work/apk/lib/$abi"
-  if [[ ! -f "$engine/lib/$abi/libgcp_wpd.so" ]]; then
-    echo "Prepare o leitor WordPerfect para $abi com android/engine/build-document-tools.sh." >&2
+  if [[ ! -f "$engine/lib/$abi/libgcp_wpd.so" || ! -f "$engine/lib/$abi/libgcp_iwork.so" ]]; then
+    echo "Prepare os leitores WordPerfect e iWork para $abi com android/engine/build-document-tools.sh." >&2
     exit 1
   fi
   cp "$engine/assets/gcp-engine-$abi.zip" "$work/apk/assets/"
@@ -72,6 +72,7 @@ mkdir -p "$work/office"
 cp "$root/android/engine/office/"{package.json,package-lock.json} "$work/office/"
 cp "$root/android/engine/office/MPL-2.0.txt" "$work/apk/assets/licenses/LibreOffice-MPL-2.0.txt"
 cp "$root/android/engine/office/BSL-1.0.txt" "$work/apk/assets/licenses/Boost-BSL-1.0.txt"
+cp "$root/android/engine/office/iwork-MIT.txt" "$work/apk/assets/licenses/iwork-MIT.txt"
 npm ci --prefix "$work/office" --omit=dev --omit=optional --ignore-scripts --no-audit --no-fund
 (cd "$work/office" && zip -q -1 -r "$work/apk/assets/gcp-office.zip" package.json node_modules)
 

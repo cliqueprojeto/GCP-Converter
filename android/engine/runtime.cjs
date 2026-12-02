@@ -2,9 +2,18 @@
 
 const fs = require('node:fs/promises');
 const { existsSync, realpathSync } = require('node:fs');
+const { execFile } = require('node:child_process');
 const os = require('node:os');
 const path = require('node:path');
+const { promisify } = require('node:util');
 const { CATEGORIES, findTarget } = require('../../src/shared/formats');
+
+const runImport = promisify(execFile);
+async function importDocument(binary, input, signal) {
+  const { stdout } = await runImport(binary, [input], { signal, encoding: 'buffer', maxBuffer: 64 * 1024 * 1024 });
+  if (!stdout.length) throw new Error('O motor de importação gerou um arquivo vazio.');
+  return stdout;
+}
 
 module.exports = function createEngine(workingDir, nativeLibDir, bridge) {
   const temporaryDir = realpathSync(workingDir);
@@ -34,15 +43,32 @@ module.exports = function createEngine(workingDir, nativeLibDir, bridge) {
       converters.doc = { modern: 'docx', convert: convertOffice, directPdf: true };
       converters.xls = { modern: 'xlsx', convert: convertOffice, directPdf: true };
       converters.ppt = { modern: 'pptx', convert: convertOffice, directPdf: true };
+
+      const iwork = path.join(nativeLibDir, 'libgcp_iwork.so');
+      if (existsSync(iwork)) {
+        for (const [source, flatFormat, modern] of [['pages', 'odt', 'docx'], ['numbers', 'ods', 'xlsx'], ['key', 'odp', 'pptx']]) {
+          converters[source] = {
+            modern,
+            directPdf: true,
+            convert: async (input, _from, output, signal) => {
+              const folder = await fs.mkdtemp(path.join(temporaryDir, '.iwork-'));
+              try {
+                const intermediate = path.join(folder, `importado.${flatFormat}`);
+                await fs.writeFile(intermediate, await importDocument(iwork, input, signal));
+                return await convertOffice(intermediate, flatFormat, output, signal);
+              } finally {
+                await fs.rm(folder, { recursive: true, force: true });
+              }
+            }
+          };
+        }
+      }
     }
     const wordPerfect = path.join(nativeLibDir, 'libgcp_wpd.so');
     if (existsSync(wordPerfect)) {
-      const execFile = require('node:util').promisify(require('node:child_process').execFile);
       converters.wpd = {
         modern: 'html',
-        convert: async (input, _from, _to, signal) => (await execFile(wordPerfect, [input], {
-          signal, encoding: 'buffer', maxBuffer: 64 * 1024 * 1024
-        })).stdout
+        convert: (input, _from, _to, signal) => importDocument(wordPerfect, input, signal)
       };
     }
     converters.djvu = {
