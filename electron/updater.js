@@ -143,7 +143,7 @@ class Updater {
   async releases() {
     try {
       const list = await fetchJson(`${API}/releases?per_page=30`);
-      return list.filter((r) => !r.draft).map((r) => ({ version: String(r.tag_name).replace(/^v/, ''), name: r.name, notes: r.body || '', date: r.published_at, url: r.html_url, prerelease: r.prerelease }));
+      return list.filter((r) => !r.draft && !String(r.tag_name).startsWith('android-')).map((r) => ({ version: String(r.tag_name).replace(/^v/, ''), name: r.name, notes: r.body || '', date: r.published_at, url: r.html_url, prerelease: r.prerelease }));
     } catch (e) {
       return { error: String(e.message || e) };
     }

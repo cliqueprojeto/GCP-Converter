@@ -1,0 +1,285 @@
+name: Android
+
+# Compila o GCP Converter para Android (APK nativo com os motores offline) e publica
+# uma Release independente `android-vX.Y.Z` quando a versão do AndroidManifest ainda
+# não foi publicada. A Release Android não vira "latest": a versão desktop continua
+# sendo a referência de atualização do desktop.
+#
+# Assinatura oficial: cadastre em Settings → Secrets and variables → Actions
+#   GCP_ANDROID_KEYSTORE_BASE64  keystore PKCS12 em base64 (alias "gcpconverter")
+#   GCP_ANDROID_KEYSTORE_PASSWORD senha do keystore e da chave
+# Sem esses segredos o workflow gera apenas um APK de teste (artefato), sem publicar.
+
+on:
+  push:
+    branches: [main, 'android/**']
+    paths:
+      - 'android/**'
+      - 'src/shared/**'
+      - 'src/engine/**'
+      - 'src/js/i18n.js'
+      - 'electron/engines/**'
+      - 'electron/jobs.js'
+      - 'package-lock.json'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NDK_VERSION: 28.2.13676358
+  JAVET_AAR_URL: https://repo1.maven.org/maven2/com/caoccao/javet/javet-node-android-i18n/6.0.4/javet-node-android-i18n-6.0.4.aar
+
+jobs:
+  # Fontes dos codecs e dos leitores de documentos: pacotes de código-fonte do
+  # Debian trixie (assinatura do repositório conferida pelo apt, patches do Debian aplicados).
+  sources:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - name: Baixar fontes verificadas do Debian trixie
+        run: |
+          set -eux
+          sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/debian.sources
+          apt-get update
+          apt-get install -y --no-install-recommends dpkg-dev ca-certificates xz-utils autotools-dev \
+            libboost1.83-dev libglm-dev libmdds-dev
+          mkdir -p /out/codecs /out/ffmpeg /out/documents /out/headers
+          cd /out/codecs
+          apt-get source --only-source libogg libvorbis opus lame opencore-amr libwebp x264 libvpx aom x265
+          cd /out/ffmpeg
+          apt-get source --only-source ffmpeg
+          cd /out/documents
+          apt-get source --only-source librevenge libwpd libetonyek libodfgen libxml2
+          # config.sub/config.guess atuais (reconhecem *-linux-android)
+          find /out -name config.sub -exec cp /usr/share/misc/config.sub {} \;
+          find /out -name config.guess -exec cp /usr/share/misc/config.guess {} \;
+          find /out -maxdepth 2 -type f \( -name '*.dsc' -o -name '*.tar.*' -o -name '*.diff.gz' \) -delete
+          # diretórios sem sufixo do Debian, como os scripts esperam
+          cd /out/documents
+          for d in librevenge-* libwpd-* libetonyek-* libodfgen-*; do
+            [ -d "$d" ] || continue
+            clean=$(echo "$d" | sed -E 's/^([a-z]+-[0-9]+(\.[0-9]+)*).*/\1/')
+            [ "$d" = "$clean" ] || mv "$d" "$clean"
+          done
+          mv /out/ffmpeg/ffmpeg-* /out/ffmpeg/src
+          cp -R /usr/include/boost /usr/include/glm /out/headers/
+          cp -R /usr/include/mdds-2.1 /out/headers/
+          ls /out/codecs /out/documents /out/headers /out/ffmpeg
+          tar -C /out -cf /sources.tar .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-sources
+          path: /sources.tar
+          retention-days: 3
+
+  engine:
+    needs: sources
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, x86_64]
+    env:
+      GCP_ANDROID_BUILD_JOBS: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: actions/download-artifact@v4
+        with: { name: android-sources, path: ${{ runner.temp }}/dl }
+      - name: Ferramentas de compilação
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nasm ninja-build cmake pkg-config patchelf zip unzip autoconf automake libtool
+          mkdir -p "$RUNNER_TEMP/src" && tar -C "$RUNNER_TEMP/src" -xf "$RUNNER_TEMP/dl/sources.tar"
+      - name: Android NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+      - run: npm ci
+      - name: Cache de codecs e FFmpeg
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/w/codecs
+            ${{ runner.temp }}/w/ffmpeg
+          key: android-media-${{ matrix.abi }}-${{ hashFiles('android/engine/build-codecs.sh', 'android/engine/build-ffmpeg.sh') }}-trixie-v1
+      - name: Codecs
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: android/engine/build-codecs.sh ${{ matrix.abi }} "$RUNNER_TEMP/src/codecs" "$RUNNER_TEMP/w/codecs-build" "$RUNNER_TEMP/w/codecs"
+      - name: FFmpeg
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: android/engine/build-ffmpeg.sh ${{ matrix.abi }} "$RUNNER_TEMP/src/ffmpeg/src" "$RUNNER_TEMP/w/codecs" "$RUNNER_TEMP/w/ffmpeg"
+      - name: Runtime Node e motores de conversão
+        run: |
+          arch=arm64; [ "${{ matrix.abi }}" = x86_64 ] && arch=x64
+          android/engine/stage-runtime.sh "$RUNNER_TEMP/w/runtime" "$arch"
+          curl -fsSL --retry 3 "$JAVET_AAR_URL" -o "$RUNNER_TEMP/w/javet.aar"
+          android/engine/stage-native-libraries.sh ${{ matrix.abi }} "$RUNNER_TEMP/w/javet.aar" "$RUNNER_TEMP/w/runtime" \
+            "$RUNNER_TEMP/w/ffmpeg/libgcp_ffmpeg.so" "$RUNNER_TEMP/w/engine"
+      - name: Leitores WordPerfect e iWork
+        run: |
+          android/engine/build-document-tools.sh ${{ matrix.abi }} "$RUNNER_TEMP/src/documents" "$RUNNER_TEMP/src/headers" \
+            "$RUNNER_TEMP/w/document-tools" "$RUNNER_TEMP/w/engine"
+          find "$RUNNER_TEMP/w/engine" -maxdepth 3 | sort
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-${{ matrix.abi }}
+          path: ${{ runner.temp }}/w/engine
+          retention-days: 3
+
+  apk:
+    needs: engine
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      signed: ${{ steps.v.outputs.signed }}
+      publish: ${{ steps.v.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Android SDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { name: engine-arm64-v8a, path: ${{ runner.temp }}/engine-arm64-v8a }
+      - uses: actions/download-artifact@v4
+        with: { name: engine-x86_64, path: ${{ runner.temp }}/engine-x86_64 }
+      - name: Versão e assinatura
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_KEY: ${{ secrets.GCP_ANDROID_KEYSTORE_BASE64 != '' && secrets.GCP_ANDROID_KEYSTORE_PASSWORD != '' }}
+        run: |
+          version=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' android/app/src/main/AndroidManifest.xml)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "signed=$HAS_KEY" >> "$GITHUB_OUTPUT"
+          if [ "$HAS_KEY" = true ] && [ "$GITHUB_REF" = refs/heads/main ] && ! gh release view "android-v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [ "$HAS_KEY" != true ]; then
+            echo "::warning::Segredos GCP_ANDROID_KEYSTORE_BASE64/GCP_ANDROID_KEYSTORE_PASSWORD ausentes: gerando APK de teste (debug), sem publicar."
+          fi
+      - name: Compilar APK
+        env:
+          KEYSTORE_B64: ${{ secrets.GCP_ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.GCP_ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/out"
+          mkdir -p "$out"
+          if [ "${{ steps.v.outputs.signed }}" = true ]; then
+            mode=release
+            umask 077
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/gcp.p12"
+            export GCP_ANDROID_KEYSTORE="$RUNNER_TEMP/gcp.p12" GCP_ANDROID_SIGNING_ALIAS=gcpconverter
+            export GCP_ANDROID_STORE_PASSWORD="$KEYSTORE_PASSWORD" GCP_ANDROID_KEY_PASSWORD="$KEYSTORE_PASSWORD"
+            name=GCP-Converter-Android.apk
+          else
+            mode=debug
+            name=GCP-Converter-Android-debug.apk
+          fi
+          for abi in arm64-v8a x86_64; do
+            android/build-apk.sh "$mode" "$RUNNER_TEMP/engine-$abi" "$RUNNER_TEMP/build-$abi" "$abi"
+          done
+          cp "$RUNNER_TEMP/build-arm64-v8a/$name" "$out/GCP-Converter-Android.apk"
+          cp "$RUNNER_TEMP/build-x86_64/$name" "$out/GCP-Converter-Android-x86_64.apk"
+          rm -f "$RUNNER_TEMP/gcp.p12"
+          ls -la "$out"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$out/GCP-Converter-Android.apk" | head -4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: ${{ runner.temp }}/out
+          retention-days: 14
+
+  # Teste de fumaça: instala e abre o APK x86-64 num emulador Android.
+  smoke:
+    needs: apk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: android-apk, path: apk }
+      - name: Habilitar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096
+          script: |
+            adb install -r -g apk/GCP-Converter-Android-x86_64.apk
+            pkg=$(adb shell pm list packages | grep -o 'br.com.gestaoculturalpro.gcpconverter[a-z.]*' | head -1); echo "Pacote: $pkg"
+            adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1
+            sleep 25
+            adb shell pidof "$pkg"
+            adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime" && exit 1 || echo "Aplicativo abriu sem falhas"
+            adb exec-out screencap -p > apk/tela-emulador.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-smoke
+          path: apk/tela-emulador.png
+          retention-days: 14
+
+  publish:
+    needs: [apk, smoke]
+    if: needs.apk.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: android-apk, path: apk }
+      - name: Publicar Release Android
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.apk.outputs.version }}
+        run: |
+          awk -v v="$VERSION" '
+            $0 ~ "^## \\[" v "\\]" {found=1; next}
+            found && /^## \[/ {exit}
+            found {print}
+          ' android/CHANGELOG.md > notes.md
+          cat >> notes.md <<'MD'
+
+          ---
+
+          ### Instalação
+
+          1. Baixe **GCP-Converter-Android.apk** neste celular ou tablet.
+          2. Toque no arquivo e confirme **Instalar** (na primeira vez, o Android pede para permitir a instalação a partir do navegador ou do gerenciador de arquivos).
+
+          As próximas versões chegam pelo próprio aplicativo, em **Configurações → Atualizações**.
+
+          | Aparelho | Arquivo |
+          |---|---|
+          | Celulares e tablets (ARM64, Android 10 ou superior) | `GCP-Converter-Android.apk` |
+          | Emuladores e Chromebooks x86-64 | `GCP-Converter-Android-x86_64.apk` |
+
+          Desenvolvido por [Bruno Albertini | Gestão Cultural Pro](https://www.gestaoculturalpro.com.br)
+          MD
+          sed -i 's/^          //' notes.md
+          gh release create "android-v$VERSION" apk/GCP-Converter-Android.apk apk/GCP-Converter-Android-x86_64.apk \
+            --target "$GITHUB_SHA" --title "GCP Converter para Android $VERSION" --notes-file notes.md --latest=false
