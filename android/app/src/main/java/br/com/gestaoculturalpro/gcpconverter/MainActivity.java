@@ -96,6 +96,7 @@ public final class MainActivity extends Activity {
     private boolean attached;
     private boolean checking;
     private GitHubRelease pendingUpdate;
+    private int availableWidthDp;
 
     @Override
     public void onCreate(Bundle state) {
@@ -223,10 +224,21 @@ public final class MainActivity extends Activity {
         LinearLayout bodyContainer = content;
         frame.addView(bodyContainer, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
         frame.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> {
-            int width = Math.min(r - l, dp(1040));
+            int measured = r - l;
+            int width = Math.min(measured, dp(1040));
             if (width > 0 && width != bodyContainer.getLayoutParams().width) {
                 bodyContainer.getLayoutParams().width = width;
                 bodyContainer.requestLayout();
+            }
+            if (measured <= 0 || content != bodyContainer) return;
+            int previous = converterWidthDp();
+            availableWidthDp = Math.round(measured / getResources().getDisplayMetrics().density);
+            if ("convert".equals(tab)
+                    && ((previous >= 640) != (availableWidthDp >= 640)
+                    || (previous >= 700) != (availableWidthDp >= 700))) {
+                view.post(() -> {
+                    if (view.isAttachedToWindow() && content == bodyContainer) buildScreen();
+                });
             }
         });
         queueStatus = null;
@@ -266,8 +278,13 @@ public final class MainActivity extends Activity {
         addCell(bar, button);
     }
 
+    private int converterWidthDp() {
+        return availableWidthDp > 0 ? availableWidthDp : getResources().getConfiguration().screenWidthDp;
+    }
+
     private void buildConverter() {
-        int columns = getResources().getConfiguration().screenWidthDp >= 640 ? 4 : 2;
+        int width = converterWidthDp();
+        int columns = width >= 640 ? 4 : 2;
         for (int i = 0; i < CATEGORIES.length;) {
             LinearLayout controls = row();
             for (int j = 0; j < columns; j++, i++) {
@@ -291,7 +308,7 @@ public final class MainActivity extends Activity {
 
         LinearLayout form;
         LinearLayout files;
-        if (getResources().getConfiguration().screenWidthDp >= 700) {
+        if (width >= 700) {
             LinearLayout body = row();
             body.setGravity(Gravity.TOP);
             form = panel();
