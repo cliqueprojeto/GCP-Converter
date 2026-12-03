@@ -192,8 +192,11 @@ jobs:
         id: v
         env:
           GH_TOKEN: ${{ github.token }}
-          HAS_KEY: ${{ secrets.GCP_ANDROID_KEYSTORE_BASE64 != '' && secrets.GCP_ANDROID_KEYSTORE_PASSWORD != '' }}
+          KEYSTORE_B64: ${{ secrets.GCP_ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.GCP_ANDROID_KEYSTORE_PASSWORD }}
         run: |
+          HAS_KEY=false
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then HAS_KEY=true; fi
           version=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' android/app/src/main/AndroidManifest.xml)
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "signed=$HAS_KEY" >> "$GITHUB_OUTPUT"

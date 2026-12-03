@@ -87,7 +87,16 @@ Baixe o arquivo do seu sistema na [página da última versão](https://github.co
 | **Fedora, openSUSE, RHEL** | `GCP-Converter-x.y.z-x86_64.rpm` | Dê dois cliques e escolha **Instalar**. |
 | **Qualquer Linux** | `GCP-Converter-x.y.z-x86_64.AppImage` | Torne executável e dê dois cliques. |
 
-**Android para celulares e tablets está em desenvolvimento.** A interface nativa usa os ícones e as cores do desktop e reorganiza os painéis conforme a largura da janela. A compatibilidade offline com DOC, XLS, PPT, WordPerfect, iWork, DjVu e e-books LRF e PDB (PalmDOC, zTXT e Haodoo) está em validação, assim como a geração de AZW3 para Kindle. O instalador oficial será disponibilizado na página de versões. [Releases do GitHub](https://github.com/cliqueprojeto/GCP-Converter/releases)
+### 📱 Android (celulares e tablets)
+
+| Aparelho | Arquivo | Como instalar |
+|---|---|---|
+| **Celulares e tablets** (Android 10 ou superior) | [`GCP-Converter-Android.apk`](https://github.com/cliqueprojeto/GCP-Converter/releases/download/android-v1.2.0/GCP-Converter-Android.apk) | Baixe no aparelho, toque no arquivo e confirme **Instalar**. Na primeira vez, o Android pede para permitir instalações a partir do navegador ou do gerenciador de arquivos. |
+| Emuladores e Chromebooks x86-64 | [`GCP-Converter-Android-x86_64.apk`](https://github.com/cliqueprojeto/GCP-Converter/releases/download/android-v1.2.0/GCP-Converter-Android-x86_64.apk) | Igual ao anterior. |
+
+O app para Android traz **todos os motores dentro do aplicativo** e funciona offline: vídeo, áudio e imagem (FFmpeg), documentos (mesmo motor do desktop e do GCP-PDF), DOC/XLS/PPT com LibreOffice em WebAssembly, WordPerfect, Pages, Numbers, Keynote, DjVu, e-books (EPUB, MOBI, AZW3/Kindle, FB2, LRF, PDB) e notas fiscais. A interface usa os ícones e as cores do desktop, com painéis empilhados no celular e lado a lado no tablet.
+
+**Atualizações:** o app verifica novas versões no GitHub e instala pelo instalador do próprio Android, conferindo assinatura, versão e SHA-256 do arquivo. As notas de cada versão estão em [android/CHANGELOG.md](android/CHANGELOG.md).
 
 <details>
 <summary><b>Instalar pelo terminal (Linux)</b></summary>
