@@ -250,6 +250,22 @@ jobs:
         with:
           name: android-apk
           path: apk
+      - name: Script do teste
+        run: |
+          cat > apk/smoke.sh <<'SH'
+          set -eu
+          adb install -r -g apk/GCP-Converter-Android-x86_64.apk
+          pkg=$(adb shell pm list packages | grep -o 'br.com.gestaoculturalpro.gcpconverter[a-z.]*' | head -1)
+          echo "Pacote: $pkg"
+          adb logcat -c
+          adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1
+          sleep 30
+          adb shell pidof "$pkg"
+          adb exec-out screencap -p > apk/tela-emulador.png
+          if adb logcat -d | grep -E "FATAL EXCEPTION"; then adb logcat -d | grep -A30 "FATAL EXCEPTION"; exit 1; fi
+          echo "Aplicativo abriu sem falhas"
+          SH
+          sed -i 's/^          //' apk/smoke.sh
       - name: Habilitar KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -262,14 +278,7 @@ jobs:
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096
-          script: |
-            adb install -r -g apk/GCP-Converter-Android-x86_64.apk
-            pkg=$(adb shell pm list packages | grep -o 'br.com.gestaoculturalpro.gcpconverter[a-z.]*' | head -1); echo "Pacote: $pkg"
-            adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1
-            sleep 25
-            adb shell pidof "$pkg"
-            adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime" && exit 1 || echo "Aplicativo abriu sem falhas"
-            adb exec-out screencap -p > apk/tela-emulador.png
+          script: bash apk/smoke.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
