@@ -14,7 +14,7 @@ Livre · Gratuito · Offline · Linux, Windows, macOS e **Android**
 ![Plataformas](https://img.shields.io/badge/Linux%20%C2%B7%20Windows%20%C2%B7%20macOS%20%C2%B7%20Android-ec4899)
 
 [![Baixar para Windows, macOS e Linux](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20Baixar-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-8b5cf6?style=for-the-badge)](https://github.com/cliqueprojeto/GCP-Converter/releases/latest)
-[![Baixar para Android](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20Baixar-Android%20(APK)-34d399?style=for-the-badge&logo=android&logoColor=white)](https://github.com/cliqueprojeto/GCP-Converter/releases/download/android-v1.2.1/GCP-Converter-Android.apk)
+[![Baixar para Android](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20Baixar-Android%20(APK)-34d399?style=for-the-badge&logo=android&logoColor=white)](https://github.com/cliqueprojeto/GCP-Converter/releases/latest/download/GCP-Converter-Android.apk)
 
 **[⬇️ Baixar](#-download-e-instalação)** · **[📱 Android](#-android-celulares-e-tablets)** · **[✨ Recursos](#-recursos)** · **[🖼️ Telas](#️-telas)** · **[📜 Versões](CHANGELOG.md)** · **[❤️ Apoie](#️-apoie-o-projeto)**
 
@@ -82,7 +82,7 @@ Baixe o arquivo do seu sistema na [página da última versão](https://github.co
 
 | Sistema | Arquivo | Como instalar |
 |---|---|---|
-| **📱 Android (celulares e tablets)** | [`GCP-Converter-Android.apk`](https://github.com/cliqueprojeto/GCP-Converter/releases/download/android-v1.2.1/GCP-Converter-Android.apk) | Baixe no aparelho, toque no arquivo e confirme **Instalar**. [Mais detalhes](#-android-celulares-e-tablets). |
+| **📱 Android (celulares e tablets)** | [`GCP-Converter-Android.apk`](https://github.com/cliqueprojeto/GCP-Converter/releases/latest/download/GCP-Converter-Android.apk) | Baixe no aparelho, toque no arquivo e confirme **Instalar**. [Mais detalhes](#-android-celulares-e-tablets). |
 | **Arch, BigLinux, Manjaro** | `GCP-Converter-x.y.z-x86_64.pkg.tar.zst` | Dê dois cliques (abre no gerenciador de pacotes) e confirme. |
 | **Windows 10/11** | `GCP-Converter-Setup-x.y.z-x64.exe` | Dê dois cliques. O aplicativo instala e abre sozinho. |
 | **macOS Apple Silicon (M1, M2, M3, M4…)** | `GCP-Converter-x.y.z-arm64.dmg` | Abra o `.dmg` e arraste o GCP Converter para **Aplicativos**. |
@@ -95,10 +95,12 @@ Baixe o arquivo do seu sistema na [página da última versão](https://github.co
 
 | Aparelho | Arquivo | Como instalar |
 |---|---|---|
-| **Celulares e tablets** (Android 10 ou superior) | [`GCP-Converter-Android.apk`](https://github.com/cliqueprojeto/GCP-Converter/releases/download/android-v1.2.1/GCP-Converter-Android.apk) | Baixe no aparelho, toque no arquivo e confirme **Instalar**. Na primeira vez, o Android pede para permitir instalações a partir do navegador ou do gerenciador de arquivos. |
-| Emuladores e Chromebooks x86-64 | [`GCP-Converter-Android-x86_64.apk`](https://github.com/cliqueprojeto/GCP-Converter/releases/download/android-v1.2.1/GCP-Converter-Android-x86_64.apk) | Igual ao anterior. |
+| **Celulares e tablets** (Android 10 ou superior) | [`GCP-Converter-Android.apk`](https://github.com/cliqueprojeto/GCP-Converter/releases/latest/download/GCP-Converter-Android.apk) | Baixe no aparelho, toque no arquivo e confirme **Instalar**. Na primeira vez, o Android pede para permitir instalações a partir do navegador ou do gerenciador de arquivos. |
+| Emuladores e Chromebooks x86-64 | [`GCP-Converter-Android-x86_64.apk`](https://github.com/cliqueprojeto/GCP-Converter/releases/latest/download/GCP-Converter-Android-x86_64.apk) | Igual ao anterior. |
 
 O app para Android traz **todos os motores dentro do aplicativo** e funciona offline: vídeo, áudio e imagem (FFmpeg), documentos (mesmo motor do desktop e do GCP-PDF), DOC/XLS/PPT com LibreOffice em WebAssembly, WordPerfect, Pages, Numbers, Keynote, DjVu, e-books (EPUB, MOBI, AZW3/Kindle, FB2, LRF, PDB) e notas fiscais. A interface usa os ícones e as cores do desktop, com painéis empilhados no celular e lado a lado no tablet.
+
+**Versão atual: 1.2.1.** Os arquivos acima são sempre os da versão mais recente, que também fica na [Release do Android](https://github.com/cliqueprojeto/GCP-Converter/releases?q=android&expanded=true).
 
 **Atualizações:** o app verifica novas versões no GitHub e instala pelo instalador do próprio Android, conferindo assinatura, versão e SHA-256 do arquivo. As notas de cada versão estão em [android/CHANGELOG.md](android/CHANGELOG.md).
 
@@ -173,7 +175,16 @@ Programas **opcionais**, detectados automaticamente em **Configurações → Mot
 
 ## 📜 Histórico de versões
 
-As notas completas de cada versão estão no [CHANGELOG.md](CHANGELOG.md) e na [página de Releases](https://github.com/cliqueprojeto/GCP-Converter/releases). O próprio aplicativo mostra esse histórico em **Configurações → Sobre**.
+| Versão | Plataforma | Destaques |
+|---|---|---|
+| **1.2.1** (03/12/2026) | 📱 Android | Notas fiscais completas no celular (NF-e A4 e simplificada, NFC-e, CF-e SAT, NFS-e nacional e retorno da NFS-e de São Paulo) e novo ícone adaptativo. |
+| **1.1.2** (03/12/2026) | 💻 Desktop | DANFE completo da NF-e com código de barras, DANFE simplificado e recibo da NFS-e de São Paulo com QR Code. |
+| **1.2.0** (03/12/2026) | 📱 Android | Primeira versão para Android, com atualização pelo próprio app. |
+| **1.1.1** (01/12/2026) | 💻 Desktop | Ajustes da interface em janelas menores. |
+| **1.1.0** (20/11/2026) | 💻 Desktop | Documentos sem LibreOffice/Calibre e nova ferramenta de notas fiscais. |
+| **1.0.0** (20/11/2026) | 💻 Desktop | Primeira versão pública. |
+
+As notas completas estão no [CHANGELOG.md](CHANGELOG.md) (desktop), no [android/CHANGELOG.md](android/CHANGELOG.md) (Android) e na [página de Releases](https://github.com/cliqueprojeto/GCP-Converter/releases). O próprio aplicativo mostra esse histórico em **Configurações → Sobre**.
 
 ## 🛠️ Desenvolvimento
 

@@ -1,0 +1,66 @@
+name: Android na Release principal
+
+# Coloca o APK do Android mais recente na Release marcada como "Latest"
+# (a que aparece na página do repositório), junto com os instaladores do desktop.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/android-na-release.yml']
+  workflow_run:
+    workflows: ['Android', 'Build & Release']
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-na-release
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Copiar APK e atualizar notas
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          latest=$(gh api "repos/$REPO/releases/latest" --jq .tag_name)
+          android=$(gh api "repos/$REPO/releases?per_page=50" \
+            --jq '[.[] | select(.draft == false and (.tag_name | startswith("android-v")))][0].tag_name')
+          echo "Release principal: $latest · Android: $android"
+          case "$latest" in v*) ;; *) echo "A Release principal não é do desktop; nada a fazer."; exit 0;; esac
+          [ -n "$android" ] && [ "$android" != null ] || { echo "Nenhuma Release Android."; exit 0; }
+
+          mkdir -p apk
+          gh release download "$android" --repo "$REPO" --dir apk --pattern '*.apk' --clobber
+          gh release upload "$latest" apk/*.apk --repo "$REPO" --clobber
+
+          versao=${android#android-v}
+          gh release view "$latest" --repo "$REPO" --json body --jq .body > notes.md
+          # remove a seção Android anterior (se houver) e acrescenta a atual antes da assinatura
+          awk '/^<!-- android:inicio -->/{skip=1} !skip{print} /^<!-- android:fim -->/{skip=0}' notes.md > notes.tmp
+          base="https://github.com/$REPO/releases/download/$latest"
+          {
+            grep -v '^Desenvolvido por ' notes.tmp
+            echo '<!-- android:inicio -->'
+            echo
+            echo "### 📱 Android $versao (celulares e tablets)"
+            echo
+            echo '| Aparelho | Arquivo |'
+            echo '|---|---|'
+            echo "| Celulares e tablets (Android 10 ou superior) | [\`GCP-Converter-Android.apk\`]($base/GCP-Converter-Android.apk) |"
+            echo "| Emuladores e Chromebooks x86-64 | [\`GCP-Converter-Android-x86_64.apk\`]($base/GCP-Converter-Android-x86_64.apk) |"
+            echo
+            echo "Baixe no aparelho, toque no arquivo e confirme **Instalar**. As próximas versões chegam pelo próprio aplicativo. Novidades do Android: [android/CHANGELOG.md](https://github.com/$REPO/blob/main/android/CHANGELOG.md) · [Release $android](https://github.com/$REPO/releases/tag/$android)."
+            echo
+            echo '<!-- android:fim -->'
+            echo
+            echo 'Desenvolvido por [Bruno Albertini | Gestão Cultural Pro](https://www.gestaoculturalpro.com.br)'
+          } > notes.md
+          gh release edit "$latest" --repo "$REPO" --notes-file notes.md
+          gh api "repos/$REPO/releases/tags/$latest" --jq '.assets[].name'
