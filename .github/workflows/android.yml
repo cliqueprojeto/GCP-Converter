@@ -232,6 +232,9 @@ jobs:
           done
           cp "$RUNNER_TEMP/build-arm64-v8a/$name" "$out/GCP-Converter-Android.apk"
           cp "$RUNNER_TEMP/build-x86_64/$name" "$out/GCP-Converter-Android-x86_64.apk"
+          # versão de depuração (pacote .debug) usada só no autoteste do emulador
+          ( unset GCP_ANDROID_KEYSTORE; android/build-apk.sh debug "$RUNNER_TEMP/engine-x86_64" "$RUNNER_TEMP/build-selftest" x86_64 )
+          cp "$RUNNER_TEMP/build-selftest/GCP-Converter-Android-debug.apk" "$out/GCP-Converter-Android-selftest-x86_64.apk"
           rm -f "$RUNNER_TEMP/gcp.p12"
           ls -la "$out"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$out/GCP-Converter-Android.apk" | head -4
@@ -250,13 +253,17 @@ jobs:
         with:
           name: android-apk
           path: apk
+      - uses: actions/checkout@v4
+        with:
+          path: repo
       - name: Script do teste
         run: |
+          cp -R repo/android/selftest apk/selftest-in
           cat > apk/smoke.sh <<'SH'
           set -eu
+          # 1) versão oficial: instala e abre
+          pkg=br.com.gestaoculturalpro.gcpconverter
           adb install -r -g apk/GCP-Converter-Android-x86_64.apk
-          pkg=$(adb shell pm list packages | grep -o 'br.com.gestaoculturalpro.gcpconverter[a-z.]*' | head -1)
-          echo "Pacote: $pkg"
           adb logcat -c
           adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1
           sleep 30
@@ -264,6 +271,30 @@ jobs:
           adb exec-out screencap -p > apk/tela-emulador.png
           if adb logcat -d | grep -E "FATAL EXCEPTION"; then adb logcat -d | grep -A30 "FATAL EXCEPTION"; exit 1; fi
           echo "Aplicativo abriu sem falhas"
+          # 2) autoteste de conversão com o motor real (versão de depuração)
+          dbg=br.com.gestaoculturalpro.gcpconverter.debug
+          adb install -r -g apk/GCP-Converter-Android-selftest-x86_64.apk
+          adb shell run-as "$dbg" mkdir -p files/selftest-in
+          for f in apk/selftest-in/*; do
+            n=$(basename "$f")
+            adb exec-in "run-as $dbg sh -c 'cat > files/selftest-in/$n'" < "$f"
+          done
+          adb shell run-as "$dbg" ls -la files/selftest-in
+          adb logcat -c
+          adb shell am start -n "$dbg/br.com.gestaoculturalpro.gcpconverter.MainActivity" --ez gcp.selftest true
+          for i in $(seq 1 150); do
+            if adb logcat -d -s GCP-SELFTEST | grep -q "FIM "; then break; fi
+            sleep 4
+          done
+          adb logcat -d -s GCP-SELFTEST | tee apk/autoteste.log
+          mkdir -p apk/selftest-out
+          for n in $(adb shell run-as "$dbg" ls files/selftest-out | tr -d '\r'); do
+            adb exec-out run-as "$dbg" cat "files/selftest-out/$n" > "apk/selftest-out/$n"
+          done
+          ls -la apk/selftest-out
+          grep -q "FIM " apk/autoteste.log || { echo "O autoteste não terminou"; adb logcat -d | tail -80; exit 1; }
+          if grep -q "ERRO" apk/autoteste.log; then echo "Falha em conversões do autoteste"; exit 1; fi
+          echo "Autoteste de conversão aprovado"
           SH
           sed -i 's/^          //' apk/smoke.sh
       - name: Habilitar KVM
@@ -283,7 +314,10 @@ jobs:
         if: always()
         with:
           name: android-smoke
-          path: apk/tela-emulador.png
+          path: |
+            apk/tela-emulador.png
+            apk/autoteste.log
+            apk/selftest-out
           retention-days: 14
 
   publish:

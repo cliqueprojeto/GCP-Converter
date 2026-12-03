@@ -154,7 +154,7 @@ async function htmlToPdfSized(html, widthMm, heightMm) {
 }
 
 /** XML fiscal → PDF no leiaute oficial (DANFE, DANFE NFC-e, DANFSe, extrato CF-e SAT, DACTE…). */
-async function fiscalToPdf(input) {
+async function fiscalToPdf(input, o = {}) {
   const bytes = new Uint8Array(await fsp.readFile(input));
   const F = require('./builtin/fiscal');
   const root = F.parse(bytes);
@@ -162,6 +162,12 @@ async function fiscalToPdf(input) {
   if (kind === 'nfse-nacional') return htmlToPdf(await F.danfseV2(root));
   if (kind === 'cfe') { const { html, height } = await F.extratoCfe(root); return htmlToPdfSized(html, 80, height); }
   if (kind === 'nfce') { const { html, height } = await F.danfeNfce(root); return htmlToPdfSized(html, 80, height); }
+  if (kind === 'nfe') {
+    if (o.nfeLayout === 'simplificado') { const { html, height } = await F.danfeNfeSimplificado(root); return htmlToPdfSized(html, 80, height); }
+    return htmlToPdf(await F.danfeNfe(root));
+  }
+  if (kind === 'nfse-sp') return htmlToPdf(await F.retornoNfseSp(root));
+  // NFS-e ABRASF, CT-e e demais XML: motor do GCP-PDF
   return (await G().fiscalXmlToPdf(bytes, htmlToPdf, htmlToPdfSized)).bytes;
 }
 
@@ -353,7 +359,7 @@ async function withNormalizedInput(input, inExt, adapter, signal, convert) {
 /** Qualquer formato → PDF (bytes). */
 async function toPdf(input, inExt, o = {}, signal) {
   if (inExt === 'pdf') return new Uint8Array(await fsp.readFile(input));
-  if (inExt === 'xml') return fiscalToPdf(input);
+  if (inExt === 'xml') return fiscalToPdf(input, o);
   const adapter = legacyConverters.get(inExt);
   if (adapter) {
     if (adapter.directPdf) return adapter.convert(input, inExt, 'pdf', signal);

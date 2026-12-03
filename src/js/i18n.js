@@ -5,7 +5,7 @@
 
   L['pt-BR'] = {
     'app.tagline': 'Converta tudo, em lote',
-    'nav.home': 'Início', 'nav.video': 'Vídeo', 'nav.audio': 'Áudio', 'nav.image': 'Imagem', 'nav.document': 'Documentos', 'nav.ebook': 'E-books', 'nav.compress': 'Compactar', 'nav.fiscal': 'Notas fiscais', 'cat.fiscal.t': 'Notas fiscais', 'cat.fiscal.d': 'XML de NF-e, NFC-e, NFS-e, CF-e SAT e CT-e em PDF com o leiaute oficial, QR Code e chave de acesso.', 'fiscal.types': 'Leiaute oficial com QR Code, código de barras e chave de acesso: DANFE (NF-e), DANFE NFC-e (bobina 80 mm), DANFSe v2.0 (NFS-e nacional), NFS-e ABRASF, extrato do CF-e SAT e CT-e.', 'hint.fiscal': 'DANFE, DANFSe, CF-e', 'nav.queue': 'Fila', 'nav.history': 'Histórico', 'nav.settings': 'Configurações',
+    'nav.home': 'Início', 'nav.video': 'Vídeo', 'nav.audio': 'Áudio', 'nav.image': 'Imagem', 'nav.document': 'Documentos', 'nav.ebook': 'E-books', 'nav.compress': 'Compactar', 'nav.fiscal': 'Notas fiscais', 'opt.nfeLayout': 'Leiaute da NF-e', 'opt.nfeLayout.a4': 'Completo (A4)', 'opt.nfeLayout.simp': 'Simplificado (bobina)', 'cat.fiscal.t': 'Notas fiscais', 'cat.fiscal.d': 'XML de NF-e, NFC-e, NFS-e, CF-e SAT e CT-e em PDF com o leiaute oficial, QR Code e chave de acesso.', 'fiscal.types': 'Leiaute oficial com QR Code, código de barras e chave de acesso: DANFE da NF-e (completo ou simplificado), DANFE NFC-e (bobina 80 mm), DANFSe v2.0 (NFS-e nacional), retorno da NFS-e de São Paulo, NFS-e ABRASF, extrato do CF-e SAT e CT-e.', 'hint.fiscal': 'DANFE, DANFSe, CF-e', 'nav.queue': 'Fila', 'nav.history': 'Histórico', 'nav.settings': 'Configurações',
     'nav.section.convert': 'Converter', 'nav.section.tools': 'Ferramentas',
     'status.ready': 'Pronto para converter', 'status.working': 'Convertendo {n}…',
     'footer.version': 'Versão {v}', 'footer.devBy': 'Desenvolvido por',
@@ -99,7 +99,7 @@
 
   L.en = {
     'app.tagline': 'Convert everything, in batch',
-    'nav.home': 'Home', 'nav.video': 'Video', 'nav.audio': 'Audio', 'nav.image': 'Image', 'nav.document': 'Documents', 'nav.ebook': 'E-books', 'nav.compress': 'Compress', 'nav.fiscal': 'Invoices', 'cat.fiscal.t': 'Brazilian invoices', 'cat.fiscal.d': 'NF-e, NFC-e, NFS-e, CF-e SAT and CT-e XML to PDF with the official layout, QR Code and access key.', 'fiscal.types': 'Official layout with QR Code, barcode and access key: DANFE (NF-e), DANFE NFC-e (80 mm receipt), DANFSe v2.0 (national NFS-e), NFS-e ABRASF, CF-e SAT receipt and CT-e.', 'hint.fiscal': 'DANFE, DANFSe, CF-e', 'nav.queue': 'Queue', 'nav.history': 'History', 'nav.settings': 'Settings',
+    'nav.home': 'Home', 'nav.video': 'Video', 'nav.audio': 'Audio', 'nav.image': 'Image', 'nav.document': 'Documents', 'nav.ebook': 'E-books', 'nav.compress': 'Compress', 'nav.fiscal': 'Invoices', 'opt.nfeLayout': 'NF-e layout', 'opt.nfeLayout.a4': 'Full (A4)', 'opt.nfeLayout.simp': 'Simplified (receipt)', 'cat.fiscal.t': 'Brazilian invoices', 'cat.fiscal.d': 'NF-e, NFC-e, NFS-e, CF-e SAT and CT-e XML to PDF with the official layout, QR Code and access key.', 'fiscal.types': 'Official layout with QR Code, barcode and access key: DANFE (NF-e), DANFE NFC-e (80 mm receipt), DANFSe v2.0 (national NFS-e), NFS-e ABRASF, CF-e SAT receipt and CT-e.', 'hint.fiscal': 'DANFE, DANFSe, CF-e', 'nav.queue': 'Queue', 'nav.history': 'History', 'nav.settings': 'Settings',
     'nav.section.convert': 'Convert', 'nav.section.tools': 'Tools',
     'status.ready': 'Ready to convert', 'status.working': 'Converting {n}…',
     'footer.version': 'Version {v}', 'footer.devBy': 'Developed by',
@@ -193,7 +193,7 @@
 
   L.es = {
     'app.tagline': 'Convierte todo, por lotes',
-    'nav.home': 'Inicio', 'nav.video': 'Video', 'nav.audio': 'Audio', 'nav.image': 'Imagen', 'nav.document': 'Documentos', 'nav.ebook': 'E-books', 'nav.compress': 'Comprimir', 'nav.fiscal': 'Facturas (Brasil)', 'cat.fiscal.t': 'Facturas de Brasil', 'cat.fiscal.d': 'XML de NF-e, NFC-e, NFS-e, CF-e SAT y CT-e a PDF con el diseño oficial, código QR y clave de acceso.', 'fiscal.types': 'Diseño oficial con código QR, código de barras y clave de acceso: DANFE (NF-e), DANFE NFC-e (rollo de 80 mm), DANFSe v2.0 (NFS-e nacional), NFS-e ABRASF, extracto de CF-e SAT y CT-e.', 'hint.fiscal': 'DANFE, DANFSe, CF-e', 'nav.queue': 'Cola', 'nav.history': 'Historial', 'nav.settings': 'Configuración',
+    'nav.home': 'Inicio', 'nav.video': 'Video', 'nav.audio': 'Audio', 'nav.image': 'Imagen', 'nav.document': 'Documentos', 'nav.ebook': 'E-books', 'nav.compress': 'Comprimir', 'nav.fiscal': 'Facturas (Brasil)', 'opt.nfeLayout': 'Diseño de la NF-e', 'opt.nfeLayout.a4': 'Completo (A4)', 'opt.nfeLayout.simp': 'Simplificado (rollo)', 'cat.fiscal.t': 'Facturas de Brasil', 'cat.fiscal.d': 'XML de NF-e, NFC-e, NFS-e, CF-e SAT y CT-e a PDF con el diseño oficial, código QR y clave de acceso.', 'fiscal.types': 'Diseño oficial con código QR, código de barras y clave de acceso: DANFE (NF-e), DANFE NFC-e (rollo de 80 mm), DANFSe v2.0 (NFS-e nacional), NFS-e ABRASF, extracto de CF-e SAT y CT-e.', 'hint.fiscal': 'DANFE, DANFSe, CF-e', 'nav.queue': 'Cola', 'nav.history': 'Historial', 'nav.settings': 'Configuración',
     'nav.section.convert': 'Convertir', 'nav.section.tools': 'Herramientas',
     'status.ready': 'Listo para convertir', 'status.working': 'Convirtiendo {n}…',
     'footer.version': 'Versión {v}', 'footer.devBy': 'Desarrollado por',

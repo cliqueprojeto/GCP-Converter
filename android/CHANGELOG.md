@@ -1,5 +1,20 @@
 # GCP Converter para Android — histórico de versões
 
+## [1.2.1] - 2026-12-03
+
+### Corrigido
+- **Notas fiscais no Android**: XML de NF-e, NFC-e, NFS-e (nacional e retorno de São Paulo) e CF-e SAT voltam a gerar o PDF no leiaute oficial no celular.
+- **NF-e (DANFE completo, A4)** com novo leiaute conforme o Manual do DANFE: canhoto, **código de barras Code-128 da chave de acesso**, protocolo de autorização, destinatário, fatura e duplicatas, cálculo do imposto com **IBS/CBS**, transportador com **todos os volumes** e totais de peso, produtos com CST/CSOSN e alíquotas, e dados adicionais (inclusive informações do fisco e forma de pagamento).
+- **DANFE simplificado da NF-e** em bobina de 80 mm, como opção ("Leiaute da NF-e: Simplificado").
+- **Retorno da NFS-e de São Paulo** (envio de lote de RPS) vira um recibo com número da NFS-e, código de verificação, chave nacional, alertas e **QR Code/link para a nota na Prefeitura**.
+- As notas fiscais (NF-e, NFC-e, NFS-e, CF-e SAT) não dependem mais do motor de layout de PDF do GCP-PDF, o que elimina falhas em aparelhos sem a biblioteca nativa de desenho.
+
+### Novo visual
+- **Ícone adaptativo premium**: o gradiente preenche o ícone inteiro em qualquer formato de launcher (círculo, squircle, gota), sem bordas brancas, com versão monocromática para os ícones temáticos do Android 13+.
+
+### Qualidade
+- Cada versão Android passa por um autoteste automático no emulador: o app instalado converte notas fiscais e documentos de exemplo antes da publicação.
+
 ## [1.2.0] - 2026-12-03
 
 Primeira versão do **GCP Converter para Android**, para celulares e tablets, com os mesmos recursos do desktop e todos os motores de conversão dentro do aplicativo. Funciona offline.

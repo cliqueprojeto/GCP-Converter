@@ -31,6 +31,8 @@ final class ConversionOptions {
                 if ("pdf".equals(target)) paper(app, form, false, false);
                 break;
             case "fiscal":
+                app.choice(form, "nfeLayout", "Leiaute da NF-e",
+                        new String[]{ "a4", "simplificado" }, new String[]{ "Completo (A4)", "Simplificado (bobina)" });
                 app.toggle(form, "mergePdf", "Unir em um único PDF", false);
                 break;
             case "compress":

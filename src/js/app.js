@@ -23,7 +23,7 @@
     image: { quality: 85, maxSide: 'original', width: '', height: '', rotate: '0', flip: '', grayscale: false, palette: false, pageSize: 'A4', orientation: 'auto' },
     document: { pageSize: 'A4', orientation: 'portrait', mergePdf: false },
     ebook: { title: '', author: '', pageSize: 'A4' },
-    fiscal: { mergePdf: false },
+    fiscal: { mergePdf: false, nfeLayout: 'a4' },
     compress: { level: 'medium', targetMb: '25', zipLevel: 6, zipName: '', resolution: '' }
   };
   const DEFAULT_TARGET = { video: 'mp4', audio: 'mp3', image: 'webp', document: 'pdf', ebook: 'epub', fiscal: 'pdf', compress: 'same' };
@@ -557,6 +557,7 @@
     if (cat === 'fiscal') {
       return `<div class="opts">
         <div class="fmt-hint">${ic('badge-check')}<span>${t('fiscal.types')}</span></div>
+        ${opt(t('opt.nfeLayout'), seg('nfeLayout', [['a4', t('opt.nfeLayout.a4'), 'file-text'], ['simplificado', t('opt.nfeLayout.simp'), 'receipt']], cat))}
         ${sw('mergePdf', t('opt.mergePdf'), 'combine', cat)}
       </div>`;
     }

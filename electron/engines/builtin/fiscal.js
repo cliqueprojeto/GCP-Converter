@@ -301,7 +301,8 @@ async function extratoCfe(root) {
 /* DANFE NFC-e (modelo 65) — cupom térmico 80 mm (Manual do DANFE NFC-e) */
 /* ------------------------------------------------------------------ */
 
-async function danfeNfce(root) {
+async function danfeNfce(root, opts = {}) {
+  const simp = !!opts.simplified;
   const inf = find(root, 'infNFe');
   const ide = find(inf, 'ide');
   const emit = find(inf, 'emit');
@@ -331,7 +332,8 @@ async function danfeNfce(root) {
   const infCpl = tx(find(inf, 'infAdic'), 'infCpl');
   const infFisco = tx(find(inf, 'infAdic'), 'infAdFisco');
   const qr = qrText ? await qrSvg(qrText) : '';
-  const height = Math.ceil(150 + dets.length * 7.4 + (infCpl.length + infFisco.length) / 9 + (destEnd ? 8 : 0));
+  const bar = simp && chave ? await code128Svg(chave) : '';
+  const height = Math.ceil((simp ? 175 : 150) + dets.length * 7.4 + (infCpl.length + infFisco.length) / 9 + (destEnd ? 8 : 0));
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>DANFE NFC-e ${esc(tx(ide, 'nNF'))}</title><style>
     @page { size: 80mm ${height}mm; margin: 3mm 3mm 4mm; }
     body { font-family: "Courier New", "Liberation Mono", "DejaVu Sans Mono", monospace; font-size: 7.3pt; color: #000; margin: 0; line-height: 1.3; }
@@ -343,13 +345,15 @@ async function danfeNfce(root) {
     .head { display: flex; justify-content: space-between; font-weight: bold; font-size: 6.6pt; }
     .big { font-weight: bold; font-size: 8.4pt; }
     .qr svg { width: 31mm; height: 31mm; display: block; margin: 3px auto; }
+    .bc svg { width: 100%; height: 10mm; display: block; margin: 3px 0; }
     .key { letter-spacing: .4px; }
     .warn { font-weight: bold; text-align: center; }
   </style></head><body>
   <div class="c"><span class="b">CNPJ: ${esc(docFmt(tx(emit, 'CNPJ') || tx(emit, 'CPF')))} ${esc(tx(emit, 'xNome'))}</span></div>
   <div class="c">${esc([tx(ender, 'xLgr'), tx(ender, 'nro'), tx(ender, 'xCpl'), tx(ender, 'xBairro'), tx(ender, 'xMun'), tx(ender, 'UF'), cep(tx(ender, 'CEP')).replace('.', '')].filter(Boolean).join(', '))}</div>
   <div class="c">${tx(ender, 'fone') ? 'Fone: ' + esc(phone(tx(ender, 'fone'))) + ' ' : ''}I.E.: ${esc(tx(emit, 'IE'))}</div>
-  <div class="c b" style="margin-top:2px">Documento Auxiliar da Nota Fiscal de Consumidor Eletrônica</div>
+  <div class="c b" style="margin-top:2px">${simp ? 'DANFE Simplificado<br>Documento Auxiliar da Nota Fiscal Eletrônica' : 'Documento Auxiliar da Nota Fiscal de Consumidor Eletrônica'}</div>
+  ${simp ? `<div class="c">Natureza da operação: ${esc(tx(ide, 'natOp'))}</div>` : ''}
   ${conting ? '<div class="warn">EMITIDA EM CONTINGÊNCIA<br>Pendente de autorização</div>' : ''}
   ${homolog ? '<div class="warn">EMITIDA EM AMBIENTE DE HOMOLOGAÇÃO - SEM VALOR FISCAL</div>' : ''}
   <hr><div class="head"><span># Código Descrição Qtde Un Valor unit.</span><span>Valor total</span></div>${items}
@@ -361,11 +365,11 @@ async function danfeNfce(root) {
   <div class="ln big"><span>Valor a Pagar R$</span><span>${num(tx(icms, 'vNF'))}</span></div>
   <div class="ln b"><span>FORMA DE PAGAMENTO</span><span>VALOR PAGO R$</span></div>${pays}
   ${Number(tx(pag, 'vTroco')) ? `<div class="ln"><span>Troco R$</span><span>${num(tx(pag, 'vTroco'))}</span></div>` : ''}
-  <hr><div class="c b">Consulta pela Chave de Acesso em</div><div class="c">${esc(urlChave)}</div><div class="c key">${esc(chave.replace(/(\d{4})(?=\d)/g, '$1 '))}</div>
-  <hr><div class="c b">${destDoc ? `CONSUMIDOR - ${tx(dest, 'CNPJ') ? 'CNPJ' : tx(dest, 'CPF') ? 'CPF' : 'Id. Estrangeiro'} ${esc(docFmt(destDoc))}` : 'CONSUMIDOR NÃO IDENTIFICADO'}</div>
+  <hr><div class="c b">Consulta pela Chave de Acesso em</div><div class="c">${esc(urlChave || (simp ? 'www.nfe.fazenda.gov.br/portal' : ''))}</div>${simp ? `<div class="bc">${bar}</div>` : ''}<div class="c key">${esc(chave.replace(/(\d{4})(?=\d)/g, '$1 '))}</div>
+  <hr><div class="c b">${destDoc ? `${simp ? 'DESTINATÁRIO' : 'CONSUMIDOR'} - ${tx(dest, 'CNPJ') ? 'CNPJ' : tx(dest, 'CPF') ? 'CPF' : 'Id. Estrangeiro'} ${esc(docFmt(destDoc))}` : 'CONSUMIDOR NÃO IDENTIFICADO'}</div>
   ${tx(dest, 'xNome') ? `<div class="c">${esc(tx(dest, 'xNome'))}</div>` : ''}
   ${destEnd ? `<div class="c">${esc([tx(destEnd, 'xLgr'), tx(destEnd, 'nro'), tx(destEnd, 'xBairro'), tx(destEnd, 'xMun'), tx(destEnd, 'UF')].filter(Boolean).join(', '))}</div>` : ''}
-  <hr><div class="c b">NFC-e nº ${esc(pad(tx(ide, 'nNF'), 9))} Série ${esc(pad(tx(ide, 'serie'), 3))} ${esc(dt(tx(ide, 'dhEmi')))}</div>
+  <hr><div class="c b">${simp ? 'NF-e' : 'NFC-e'} nº ${esc(pad(tx(ide, 'nNF'), 9))} Série ${esc(pad(tx(ide, 'serie'), 3))} ${esc(dt(tx(ide, 'dhEmi')))}</div>
   ${prot ? `<div class="c b">Protocolo de Autorização: ${esc(tx(prot, 'nProt'))}</div><div class="c b">Data de Autorização: ${esc(dt(tx(prot, 'dhRecbto')))}</div>` : ''}
   <div class="qr">${qr}</div>
   ${tx(icms, 'vTotTrib') ? `<div class="c">Tributos Totais Incidentes (Lei Federal 12.741/2012): R$ ${num(tx(icms, 'vTotTrib'))}</div>` : ''}
@@ -375,12 +379,210 @@ async function danfeNfce(root) {
   return { html, height };
 }
 
+/* ------------------------------------------------------------------ */
+/* DANFE NF-e (modelo 55) — retrato A4 (Manual de Orientação do DANFE) */
+/* ------------------------------------------------------------------ */
+
+const MOD_FRETE = { 0: '0 - Emitente', 1: '1 - Destinatário', 2: '2 - Terceiros', 3: '3 - Próprio Rem.', 4: '4 - Próprio Dest.', 9: '9 - Sem Frete' };
+const kidsNamed = (e, name) => kids(e).filter((k) => local(k) === name);
+const sumTx = (list, p) => list.reduce((a, e) => a + (Number(tx(e, p)) || 0), 0);
+const n9 = (v) => String(v || '').padStart(9, '0').replace(/(\d{3})(\d{3})(\d{3})/, '$1.$2.$3');
+
+function icmsOf(imp) {
+  const icms = find(imp, 'ICMS');
+  const g = icms && kids(icms)[0];
+  if (!g) return {};
+  const cst = tx(g, 'CST') || tx(g, 'CSOSN');
+  return { cst: `${tx(g, 'orig')}${cst}`, vBC: tx(g, 'vBC'), vICMS: tx(g, 'vICMS'), pICMS: tx(g, 'pICMS') };
+}
+
+async function danfeNfe(root) {
+  const inf = find(root, 'infNFe');
+  const ide = find(inf, 'ide');
+  const emit = find(inf, 'emit');
+  const dest = find(inf, 'dest');
+  const ee = find(emit, 'enderEmit');
+  const de = find(dest, 'enderDest');
+  const tot = find(inf, 'total/ICMSTot');
+  const ibsTot = find(inf, 'total/IBSCBSTot');
+  const transp = find(inf, 'transp');
+  const cobr = find(inf, 'cobr');
+  const prot = find(root, 'infProt');
+  const adic = find(inf, 'infAdic');
+  const chave = (inf.getAttribute('Id') || '').replace(/^NFe/, '') || tx(prot, 'chNFe');
+  const dets = kidsNamed(inf, 'det');
+  const homolog = tx(ide, 'tpAmb') === '2';
+  const bar = chave ? await code128Svg(chave) : '';
+  const c = (label, value, opts = {}) => `<td${opts.span ? ` colspan="${opts.span}"` : ''}${opts.w ? ` style="width:${opts.w}"` : ''} class="${opts.r ? 'r' : ''}"><div class="l">${label}</div><div class="v${opts.big ? ' big' : ''}">${value === '' || value == null ? '&nbsp;' : value}</div></td>`;
+  const row = (...cells) => `<table class="g"><tr>${cells.join('')}</tr></table>`;
+  const sec = (t) => `<div class="sec">${t}</div>`;
+  const m = (v) => (v === '' || v == null ? '' : num(v));
+  const dEmi = tx(ide, 'dhEmi');
+  const dSai = tx(ide, 'dhSaiEnt');
+  const vols = kidsNamed(transp, 'vol');
+  const transporta = find(transp, 'transporta');
+  const veic = find(transp, 'veicTransp');
+  const dups = kidsNamed(cobr, 'dup');
+  const fat = find(cobr, 'fat');
+  const pags = kidsNamed(find(inf, 'pag'), 'detPag');
+  const vST = tx(tot, 'vST');
+  const items = dets.map((d) => {
+    const p = find(d, 'prod');
+    const imp = find(d, 'imposto');
+    const ic = icmsOf(imp);
+    const ipi = find(imp, 'IPI');
+    return `<tr><td>${esc(tx(p, 'cProd'))}</td><td class="desc">${esc(tx(p, 'xProd'))}${tx(d, 'infAdProd') ? `<br><span class="small">${esc(tx(d, 'infAdProd'))}</span>` : ''}</td><td>${esc(tx(p, 'NCM'))}</td><td>${esc(ic.cst || '')}</td><td>${esc(tx(p, 'CFOP'))}</td><td>${esc(tx(p, 'uCom'))}</td><td class="r">${num(tx(p, 'qCom'), 4)}</td><td class="r">${num(tx(p, 'vUnCom'), 4)}</td><td class="r">${m(tx(p, 'vProd'))}</td><td class="r">${m(tx(p, 'vDesc')) || '0,00'}</td><td class="r">${m(ic.vBC) || '0,00'}</td><td class="r">${m(ic.vICMS) || '0,00'}</td><td class="r">${m(tx(ipi, 'vIPI')) || '0,00'}</td><td class="r">${ic.pICMS ? num(ic.pICMS) : '0,00'}</td><td class="r">${tx(ipi, 'pIPI') ? num(tx(ipi, 'pIPI')) : '0,00'}</td></tr>`;
+  }).join('');
+  const pagText = pags.map((pg) => `${PAG[tx(pg, 'tPag')] || tx(pg, 'xPag') || 'Outros'} ${money(tx(pg, 'vPag'))}`).join('; ');
+  const infCpl = [tx(adic, 'infCpl').replace(/<br\s*\/?>/gi, '\n'), tx(adic, 'infAdFisco') ? `Inf. Fisco: ${tx(adic, 'infAdFisco')}` : '', pagText ? `Pagamento: ${pagText}` : ''].filter(Boolean).join('\n');
+  const destDoc = tx(dest, 'CNPJ') || tx(dest, 'CPF') || tx(dest, 'idEstrangeiro');
+
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>DANFE ${esc(tx(ide, 'nNF'))}</title><style>
+  @page { size: A4; margin: 6mm 6mm 7mm; }
+  * { box-sizing: border-box; }
+  body { font-family: Arial, Helvetica, "Liberation Sans", sans-serif; font-size: 7pt; color: #000; margin: 0; }
+  table { border-collapse: collapse; width: 100%; }
+  table.g { table-layout: fixed; margin-top: -1px; }
+  table.g td { border: 1px solid #000; padding: 0.4mm 1.2mm 0.6mm; vertical-align: top; }
+  .l { font-size: 5.4pt; text-transform: uppercase; line-height: 1.2; }
+  .v { font-size: 7.6pt; line-height: 1.25; min-height: 8px; word-wrap: break-word; }
+  .v.big { font-size: 9pt; font-weight: bold; }
+  td.r .v, .r { text-align: right; }
+  .sec { font-size: 6.6pt; font-weight: bold; margin: 1.6mm 0 0.6mm; text-transform: uppercase; }
+  .canhoto td { border: 1px solid #000; padding: 0.6mm 1.2mm; vertical-align: top; }
+  .cut { border-top: 1px dashed #000; margin: 1.6mm 0; }
+  .head td { border: 1px solid #000; vertical-align: top; padding: 1.2mm; }
+  .emit-name { font-size: 10pt; font-weight: bold; line-height: 1.2; margin-bottom: 1mm; }
+  .danfe { text-align: center; }
+  .danfe .t { font-size: 15pt; font-weight: bold; letter-spacing: 0.5px; }
+  .es { display: inline-block; border: 1px solid #000; padding: 0.5mm 2mm; font-size: 11pt; font-weight: bold; margin-left: 2mm; }
+  .bar svg { width: 100%; height: 11mm; display: block; }
+  .key { font-size: 8.4pt; font-weight: bold; text-align: center; letter-spacing: 0.3px; }
+  table.items { table-layout: fixed; margin-top: -1px; }
+  table.items th { border: 1px solid #000; font-size: 5.4pt; font-weight: normal; text-transform: uppercase; padding: 0.4mm 0.6mm; text-align: center; }
+  table.items td { border-left: 1px solid #000; border-right: 1px solid #000; font-size: 6.4pt; padding: 0.3mm 0.6mm; vertical-align: top; }
+  table.items tr:last-child td { border-bottom: 1px solid #000; }
+  td.desc { word-wrap: break-word; }
+  .small { font-size: 5.6pt; }
+  .adic { white-space: pre-wrap; font-size: 6.6pt; min-height: 26mm; }
+  .homolog { border: 2px solid #c00; color: #c00; text-align: center; font-weight: bold; font-size: 10pt; padding: 1mm; margin-bottom: 1.5mm; }
+  .foot { font-size: 5.6pt; text-align: right; margin-top: 1mm; color: #333; }
+</style></head><body>
+${homolog ? '<div class="homolog">NF-E EMITIDA EM AMBIENTE DE HOMOLOGAÇÃO - SEM VALOR FISCAL</div>' : ''}
+<table class="canhoto"><tr>
+  <td colspan="2"><div class="l">Recebemos de ${esc(tx(emit, 'xNome'))} os produtos/serviços constantes da nota fiscal indicada ao lado. Emissão: ${esc(dt(dEmi, false))} — Destinatário: ${esc(tx(dest, 'xNome'))} — Valor total: ${money(tx(tot, 'vNF'))}</div></td>
+  <td rowspan="2" style="width:30mm;text-align:center;vertical-align:middle"><div style="font-size:11pt;font-weight:bold">NF-e</div><div style="font-size:9pt;font-weight:bold">Nº ${esc(n9(tx(ide, 'nNF')))}</div><div style="font-size:9pt;font-weight:bold">Série ${esc(String(tx(ide, 'serie')).padStart(3, '0'))}</div></td>
+</tr><tr><td style="width:32mm;height:9mm"><div class="l">Data de recebimento</div></td><td><div class="l">Identificação e assinatura do recebedor</div></td></tr></table>
+<div class="cut"></div>
+<table class="head"><tr>
+  <td style="width:38%"><div class="l">Identificação do emitente</div><div class="emit-name">${esc(tx(emit, 'xNome'))}</div><div>${esc([tx(ee, 'xLgr'), tx(ee, 'nro'), tx(ee, 'xCpl')].filter(Boolean).join(', '))}</div><div>${esc([tx(ee, 'xBairro'), `${tx(ee, 'xMun')} - ${tx(ee, 'UF')}`].filter(Boolean).join(' - '))} - CEP ${esc(cep(tx(ee, 'CEP')).replace('.', ''))}</div><div>${tx(ee, 'fone') ? 'Fone ' + esc(phone(tx(ee, 'fone'))) : ''}</div></td>
+  <td style="width:20%" class="danfe"><div class="t">DANFE</div><div style="font-size:6.6pt">Documento Auxiliar da Nota Fiscal Eletrônica</div><div style="margin:1.5mm 0;font-size:7pt;text-align:left">0 - Entrada<br>1 - Saída <span class="es">${esc(tx(ide, 'tpNF'))}</span></div><div style="font-size:9.5pt;font-weight:bold">Nº ${esc(n9(tx(ide, 'nNF')))}</div><div style="font-size:9.5pt;font-weight:bold">Série ${esc(String(tx(ide, 'serie')).padStart(3, '0'))}</div><div>Folha 1${dets.length <= 28 ? '/1' : ''}</div></td>
+  <td><div class="bar">${bar}</div><div class="l">Chave de acesso</div><div class="key">${esc(chave.replace(/(\d{4})(?=\d)/g, '$1 '))}</div><div style="text-align:center;margin-top:1.5mm;font-size:7pt">Consulta de autenticidade no portal nacional da NF-e<br>www.nfe.fazenda.gov.br/portal ou no site da Sefaz Autorizadora</div></td>
+</tr></table>
+${row(c('Natureza da operação', esc(tx(ide, 'natOp')), { w: '60%' }), c('Protocolo de autorização de uso', prot ? `${esc(tx(prot, 'nProt'))} - ${esc(dt(tx(prot, 'dhRecbto')))}` : (homolog ? 'SEM VALOR FISCAL' : '')))}
+${row(c('Inscrição estadual', esc(tx(emit, 'IE'))), c('Insc. estadual do subst. trib.', esc(tx(emit, 'IEST'))), c('CNPJ / CPF', esc(docFmt(tx(emit, 'CNPJ') || tx(emit, 'CPF')))))}
+${sec('Destinatário / remetente')}
+${row(c('Nome / razão social', esc(tx(dest, 'xNome')), { w: '58%' }), c('CNPJ / CPF', esc(docFmt(destDoc))), c('Data da emissão', esc(dt(dEmi, false)), { w: '15%' }))}
+${row(c('Endereço', esc([tx(de, 'xLgr'), tx(de, 'nro'), tx(de, 'xCpl')].filter(Boolean).join(', ')), { w: '46%' }), c('Bairro / distrito', esc(tx(de, 'xBairro'))), c('CEP', esc(cep(tx(de, 'CEP')).replace('.', '')), { w: '12%' }), c('Data da saída/entrada', esc(dt(dSai, false)), { w: '15%' }))}
+${row(c('Município', esc(tx(de, 'xMun')), { w: '30%' }), c('Fone / fax', esc(phone(tx(de, 'fone')))), c('UF', esc(tx(de, 'UF')), { w: '6%' }), c('Inscrição estadual', esc(tx(dest, 'IE'))), c('Hora da saída/entrada', esc((dSai.match(/T(\d{2}:\d{2}:\d{2})/) || [])[1] || ''), { w: '15%' }))}
+${dups.length || fat ? `${sec('Fatura / duplicatas')}<table class="g"><tr>${(dups.length ? dups : []).slice(0, 12).map((dp) => `<td><div class="l">Nº ${esc(tx(dp, 'nDup'))}</div><div class="v">Venc. ${esc(dt(tx(dp, 'dVenc'), false))}</div><div class="v"><b>${money(tx(dp, 'vDup'))}</b></div></td>`).join('') || `<td><div class="l">Fatura ${esc(tx(fat, 'nFat'))}</div><div class="v">Valor original ${money(tx(fat, 'vOrig'))} · Líquido ${money(tx(fat, 'vLiq'))}</div></td>`}</tr></table>` : ''}
+${sec('Cálculo do imposto')}
+${row(c('Base de cálc. do ICMS', m(tx(tot, 'vBC')), { r: 1 }), c('Valor do ICMS', m(tx(tot, 'vICMS')), { r: 1 }), c('Base de cálc. ICMS S.T.', m(tx(tot, 'vBCST')), { r: 1 }), c('Valor do ICMS subst.', m(vST), { r: 1 }), c('V. FCP S.T.', m(tx(tot, 'vFCPST')), { r: 1 }), c('Valor do PIS', m(tx(tot, 'vPIS')), { r: 1 }), c('V. total produtos', m(tx(tot, 'vProd')), { r: 1, big: 1 }))}
+${row(c('Valor do frete', m(tx(tot, 'vFrete')), { r: 1 }), c('Valor do seguro', m(tx(tot, 'vSeg')), { r: 1 }), c('Desconto', m(tx(tot, 'vDesc')), { r: 1 }), c('Outras desp. acess.', m(tx(tot, 'vOutro')), { r: 1 }), c('Valor do IPI', m(tx(tot, 'vIPI')), { r: 1 }), c('Valor da COFINS', m(tx(tot, 'vCOFINS')), { r: 1 }), c('V. total da nota', m(tx(tot, 'vNF')), { r: 1, big: 1 }))}
+${ibsTot ? row(c('Base de cálc. IBS/CBS', m(tx(ibsTot, 'vBCIBSCBS')), { r: 1 }), c('Valor do IBS UF', m(tx(ibsTot, 'gIBS/gIBSUF/vIBSUF')), { r: 1 }), c('Valor do IBS Mun.', m(tx(ibsTot, 'gIBS/gIBSMun/vIBSMun')), { r: 1 }), c('Valor total do IBS', m(tx(ibsTot, 'gIBS/vIBS')), { r: 1 }), c('Valor da CBS', m(tx(ibsTot, 'gCBS/vCBS')), { r: 1 }), c('V. aprox. tributos', m(tx(tot, 'vTotTrib')), { r: 1 }), c('V. total NF + IBS/CBS', m(tx(find(inf, 'total'), 'vNFTot') || tx(tot, 'vNF')), { r: 1, big: 1 })) : (tx(tot, 'vTotTrib') ? row(c('Valor aproximado dos tributos (Lei 12.741/2012)', money(tx(tot, 'vTotTrib')), { r: 1 })) : '')}
+${sec('Transportador / volumes transportados')}
+${row(c('Nome / razão social', esc(tx(transporta, 'xNome')), { w: '34%' }), c('Frete por conta', esc(MOD_FRETE[tx(transp, 'modFrete')] || tx(transp, 'modFrete'))), c('Código ANTT', esc(tx(veic, 'RNTC'))), c('Placa do veículo', esc(tx(veic, 'placa'))), c('UF', esc(tx(veic, 'UF')), { w: '6%' }), c('CNPJ / CPF', esc(docFmt(tx(transporta, 'CNPJ') || tx(transporta, 'CPF')))))}
+${transporta ? row(c('Endereço', esc(tx(transporta, 'xEnder')), { w: '46%' }), c('Município', esc(tx(transporta, 'xMun'))), c('UF', esc(tx(transporta, 'UF')), { w: '6%' }), c('Inscrição estadual', esc(tx(transporta, 'IE')))) : ''}
+${(vols.length ? vols : [null]).map((v) => row(c('Quantidade', esc(tx(v, 'qVol')), { w: '12%' }), c('Espécie', esc(tx(v, 'esp'))), c('Marca', esc(tx(v, 'marca'))), c('Numeração', esc(tx(v, 'nVol'))), c('Peso bruto', tx(v, 'pesoB') ? num(tx(v, 'pesoB'), 3) : '', { r: 1, w: '13%' }), c('Peso líquido', tx(v, 'pesoL') ? num(tx(v, 'pesoL'), 3) : '', { r: 1, w: '13%' }))).join('')}
+${vols.length > 1 ? row(c('Total de volumes', String(sumTx(vols, 'qVol')), { w: '12%' }), c('', '', { span: 3 }), c('Peso bruto total', num(sumTx(vols, 'pesoB'), 3), { r: 1, w: '13%' }), c('Peso líquido total', num(sumTx(vols, 'pesoL'), 3), { r: 1, w: '13%' })) : ''}
+${sec('Dados dos produtos / serviços')}
+<table class="items"><colgroup><col style="width:7%"><col style="width:25%"><col style="width:6.5%"><col style="width:4%"><col style="width:4%"><col style="width:3.5%"><col style="width:6.5%"><col style="width:7%"><col style="width:6.5%"><col style="width:5%"><col style="width:6%"><col style="width:5.5%"><col style="width:5%"><col style="width:4%"><col style="width:4%"></colgroup>
+<tr><th>Código</th><th>Descrição do produto / serviço</th><th>NCM/SH</th><th>O/CST</th><th>CFOP</th><th>Un</th><th>Quant.</th><th>Valor unit.</th><th>Valor total</th><th>Valor desc.</th><th>B. cálc. ICMS</th><th>Valor ICMS</th><th>Valor IPI</th><th>Alíq. ICMS</th><th>Alíq. IPI</th></tr>
+${items}</table>
+${sec('Dados adicionais')}
+<table class="g"><tr><td style="width:68%"><div class="l">Informações complementares</div><div class="adic">${esc(infCpl)}</div></td><td><div class="l">Reservado ao fisco</div></td></tr></table>
+<div class="foot">DANFE gerado a partir do XML autorizado da NF-e</div>
+</body></html>`;
+}
+
+/** DANFE simplificado da NF-e em bobina 80 mm (mesmo padrão do cupom NFC-e). */
+async function danfeNfeSimplificado(root) {
+  const r = await danfeNfce(root, { simplified: true });
+  return r;
+}
+
+/* ------------------------------------------------------------------ */
+/* NFS-e São Paulo — retorno do envio de lote de RPS                   */
+/* ------------------------------------------------------------------ */
+
+async function retornoNfseSp(root) {
+  const cab = find(root, 'Cabecalho');
+  const lote = find(cab, 'InformacoesLote');
+  const ok = tx(cab, 'Sucesso') === 'true';
+  const notas = kids(root).filter((k) => local(k) === 'ChaveNFeRPS');
+  const alertas = kids(root).filter((k) => local(k) === 'Alerta');
+  const erros = kids(root).filter((k) => local(k) === 'Erro');
+  const blocks = [];
+  for (const n of notas) {
+    const nf = find(n, 'ChaveNFe');
+    const rps = find(n, 'ChaveRPS');
+    const ccm = tx(nf, 'InscricaoPrestador');
+    const numero = tx(nf, 'NumeroNFe');
+    const cod = tx(nf, 'CodigoVerificacao');
+    const url = `https://nfe.prefeitura.sp.gov.br/contribuinte/notaprint.aspx?ccm=${encodeURIComponent(ccm)}&nf=${encodeURIComponent(numero)}&cod=${encodeURIComponent(cod.replace(/-/g, ''))}`;
+    const qr = await qrSvg(url);
+    blocks.push(`<table class="nota"><tr><td style="width:32mm;text-align:center">${qr}</td><td>
+      <div class="big">NFS-e nº ${esc(numero)}</div>
+      <table class="kv"><tr><td>Código de verificação</td><td><b>${esc(cod)}</b></td></tr>
+      <tr><td>Inscrição municipal (CCM)</td><td>${esc(ccm)}</td></tr>
+      ${tx(nf, 'ChaveNotaNacional') ? `<tr><td>Chave da nota nacional</td><td class="mono">${esc(tx(nf, 'ChaveNotaNacional'))}</td></tr>` : ''}
+      <tr><td>RPS</td><td>Série ${esc(tx(rps, 'SerieRPS'))} · nº ${esc(tx(rps, 'NumeroRPS'))}</td></tr>
+      <tr><td>Consulta</td><td class="small">${esc(url)}</td></tr></table></td></tr></table>`);
+  }
+  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Retorno NFS-e São Paulo</title><style>
+    @page { size: A4; margin: 14mm 14mm; }
+    body { font-family: Arial, Helvetica, "Liberation Sans", sans-serif; font-size: 9pt; color: #111; }
+    h1 { font-size: 15pt; margin: 0 0 1mm; } .sub { color: #444; margin-bottom: 5mm; }
+    .status { padding: 2mm 3mm; border: 1px solid ${ok ? '#1a7a3d' : '#c00'}; color: ${ok ? '#1a7a3d' : '#c00'}; font-weight: bold; margin-bottom: 4mm; }
+    table { border-collapse: collapse; width: 100%; }
+    .kv td { padding: 1mm 2mm; border-bottom: 1px solid #ddd; vertical-align: top; }
+    .kv td:first-child { color: #555; width: 45mm; }
+    h2 { font-size: 10.5pt; margin: 6mm 0 2mm; text-transform: uppercase; }
+    .nota { border: 1px solid #999; margin-bottom: 4mm; } .nota > tbody > tr > td, .nota > tr > td { padding: 2mm; vertical-align: top; }
+    .nota svg { width: 28mm; height: 28mm; }
+    .big { font-size: 13pt; font-weight: bold; margin-bottom: 1.5mm; }
+    .mono { font-family: "Courier New", monospace; font-size: 8pt; } .small { font-size: 7pt; word-break: break-all; }
+    .alert { border-left: 3px solid #d97706; padding: 1.5mm 3mm; margin: 2mm 0; background: #fff8eb; font-size: 8.4pt; }
+    .err { border-left-color: #c00; background: #fdeeee; }
+  </style></head><body>
+  <h1>Recibo de processamento de lote de RPS</h1>
+  <div class="sub">NFS-e — Prefeitura do Município de São Paulo</div>
+  <div class="status">${ok ? 'Lote processado com sucesso' : 'Lote não processado'}</div>
+  <table class="kv">
+    <tr><td>Número do lote</td><td>${esc(tx(lote, 'NumeroLote'))}</td></tr>
+    <tr><td>Inscrição do prestador</td><td>${esc(tx(lote, 'InscricaoPrestador'))}</td></tr>
+    <tr><td>CNPJ/CPF do remetente</td><td>${esc(docFmt(tx(lote, 'CPFCNPJRemetente/CNPJ') || tx(lote, 'CPFCNPJRemetente/CPF')))}</td></tr>
+    <tr><td>Data de envio</td><td>${esc(dt(tx(lote, 'DataEnvioLote')))}</td></tr>
+    <tr><td>Notas processadas</td><td>${esc(tx(lote, 'QtdNotasProcessadas'))}</td></tr>
+    <tr><td>Valor total dos serviços</td><td>${money(tx(lote, 'ValorTotalServicos'))}</td></tr>
+    ${tx(lote, 'ValorTotalDeducoes') ? `<tr><td>Valor total das deduções</td><td>${money(tx(lote, 'ValorTotalDeducoes'))}</td></tr>` : ''}
+  </table>
+  ${notas.length ? `<h2>Notas geradas</h2>${blocks.join('')}` : ''}
+  ${erros.length ? `<h2>Erros</h2>${erros.map((a) => `<div class="alert err"><b>${esc(tx(a, 'Codigo'))}</b> — ${esc(tx(a, 'Descricao'))}</div>`).join('')}` : ''}
+  ${alertas.length ? `<h2>Alertas</h2>${alertas.map((a) => `<div class="alert"><b>${esc(tx(a, 'Codigo'))}</b> — ${esc(tx(a, 'Descricao'))}</div>`).join('')}` : ''}
+  <p class="small" style="margin-top:8mm;color:#555">Este recibo foi gerado a partir do XML de retorno da Prefeitura. Para a NFS-e completa, use o QR Code ou o link de consulta de cada nota.</p>
+  </body></html>`;
+  return html;
+}
+
 /** Tipo do documento fiscal do XML. */
 function kindOf(root) {
   const name = local(root);
   if (name === 'CFe' || find(root, 'infCFe')) return 'cfe';
   if (find(root, 'infNFSe') && find(root, 'infDPS')) return 'nfse-nacional';
   if (find(root, 'infNFe') && tx(root, 'infNFe/ide/mod') === '65') return 'nfce';
+  if (find(root, 'infNFe') && tx(root, 'infNFe/ide/mod') === '55') return 'nfe';
+  if (/^Retorno(EnvioLoteRPS|EnvioRPS)$/.test(local(root))) return 'nfse-sp';
   return null;
 }
 
@@ -391,4 +593,4 @@ function parse(bytes) {
   return new DOMParser().parseFromString(text.replace(/^﻿/, ''), 'text/xml').documentElement;
 }
 
-module.exports = { danfseV2, extratoCfe, danfeNfce, kindOf, parse };
+module.exports = { danfseV2, extratoCfe, danfeNfce, danfeNfe, danfeNfeSimplificado, retornoNfseSp, kindOf, parse };

@@ -3,6 +3,14 @@
 Todas as mudanças relevantes do GCP Converter são registradas aqui.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.1.2] - 2026-12-03
+
+### Corrigido e melhorado — Notas fiscais
+- **NF-e (DANFE completo, A4)** com novo leiaute conforme o Manual do DANFE: canhoto, **código de barras Code-128 da chave de acesso**, protocolo de autorização, destinatário, fatura e duplicatas, cálculo do imposto com **IBS/CBS**, transportador com **todos os volumes** e totais de peso, produtos com CST/CSOSN e alíquotas, e dados adicionais (inclusive informações do fisco e forma de pagamento).
+- **DANFE simplificado da NF-e** em bobina de 80 mm, como opção ("Leiaute da NF-e: Simplificado").
+- **Retorno da NFS-e de São Paulo** (envio de lote de RPS) vira um recibo com número da NFS-e, código de verificação, chave nacional, alertas e **QR Code/link para a nota na Prefeitura**.
+- As notas fiscais (NF-e, NFC-e, NFS-e, CF-e SAT) não dependem mais do motor de layout de PDF do GCP-PDF, o que elimina falhas em aparelhos sem a biblioteca nativa de desenho.
+
 ## [1.1.1] - 2026-12-01
 
 ### Corrigido

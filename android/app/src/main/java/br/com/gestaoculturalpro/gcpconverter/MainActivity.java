@@ -104,6 +104,7 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onCreate(Bundle state) {
+        SelfTest.maybeRun(this);
         preferences = getSharedPreferences("gcp-settings", MODE_PRIVATE);
         String theme = preferences.getString("theme", "dark");
         int system = getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;

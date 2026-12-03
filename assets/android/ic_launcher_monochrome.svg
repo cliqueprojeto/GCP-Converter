@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<g transform="translate(512 512) scale(0.66) translate(-548 -540)">
+<!-- arquivo de trás -->
+  <g transform="rotate(-9 380 430)">
+    <path d="M222 218a44 44 0 0 1 44-44h184l118 118v330a44 44 0 0 1-44 44H266a44 44 0 0 1-44-44z" fill="#ffffff"/>
+  </g>
+  <!-- arquivo da frente -->
+  <g >
+    <path d="M370 272a48 48 0 0 1 48-48h214l140 140v382a48 48 0 0 1-48 48H418a48 48 0 0 1-48-48z" fill="#ffffff"/>
+    <path d="M632 224v92a48 48 0 0 0 48 48h92z" fill="#ffffff"/>
+  </g>
+  <!-- play / mídia -->
+  <rect x="428" y="420" width="208" height="150" rx="26" fill="#ffffff"/>
+  <path d="M510 462v66l56-33z" fill="#ffffff"/>
+  <rect x="428" y="604" width="250" height="26" rx="13" fill="#ffffff"/>
+  <rect x="428" y="656" width="170" height="26" rx="13" fill="#ffffff"/>
+  <!-- selo de conversão -->
+  <g >
+    <rect x="600" y="590" width="300" height="300" rx="86" fill="#ffffff" stroke="#000" stroke-opacity=".9" stroke-width="10"/>
+  </g>
+  <g fill="none" stroke="#000" stroke-width="30" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M818 708a82 82 0 0 0-148-18"/>
+    <path d="M676 662v36h36"/>
+    <path d="M682 772a82 82 0 0 0 148 18"/>
+    <path d="M824 818v-36h-36"/>
+  </g>
+
+</g>
+</svg>
