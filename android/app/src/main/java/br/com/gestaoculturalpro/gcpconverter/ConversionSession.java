@@ -175,7 +175,8 @@ final class ConversionSession {
             JSONObject job = jobs.getJSONObject(i);
             String input = new File(job.optString("input")).getName();
             if (!"done".equals(job.optString("status"))) {
-                results.add(new Row(input, "Falhou", job.optString("error", "Conversão interrompida."), 0, null));
+                String detail = job.isNull("error") ? "Conversão interrompida." : job.optString("error");
+                results.add(new Row(input, "Falhou", detail, 0, null));
                 continue;
             }
             JSONArray outputs = job.optJSONArray("outputs");
@@ -262,7 +263,8 @@ final class ConversionSession {
                 default: status = "Na fila"; break;
             }
             String name = new File(job.optString("input")).getName();
-            rows.add(new Row(name, status, job.optString("error", ""),
+            String detail = job.isNull("error") ? "" : job.optString("error");
+            rows.add(new Row(name, status, detail,
                     (float) job.optDouble("progress", 0), null));
         }
         return rows;
