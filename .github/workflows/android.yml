@@ -48,6 +48,7 @@ jobs:
           sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/debian.sources
           apt-get update
           apt-get install -y --no-install-recommends dpkg-dev ca-certificates xz-utils autotools-dev \
+            autoconf automake libtool pkgconf autoconf-archive make \
             libboost1.83-dev libglm-dev libmdds-dev
           mkdir -p /out/codecs /out/ffmpeg /out/documents /out/headers
           cd /out/codecs
@@ -68,6 +69,8 @@ jobs:
             [ "$d" = "$clean" ] || mv "$d" "$clean"
           done
           mv /out/ffmpeg/ffmpeg-* /out/ffmpeg/src
+          # regenera o autotools com as versões do trixie (os patches do Debian alteram configure.ac/Makefile.am)
+          for d in /out/documents/*/; do (cd "$d" && autoreconf -fi > /dev/null); done
           cp -R /usr/include/boost /usr/include/glm /out/headers/
           cp -R /usr/include/mdds-2.1 /out/headers/
           ls /out/codecs /out/documents /out/headers /out/ffmpeg
