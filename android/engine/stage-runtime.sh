@@ -37,7 +37,7 @@ const native = `{
 fs.writeFileSync(zip, source.replace(original, native));
 NODE
 mkdir -p "$stage/android/engine" "$stage/electron" "$stage/src"
-cp "$root/android/engine/"{runtime.cjs,legacy-office.cjs,legacy-office-worker.cjs,palm-books.cjs,azw3.cjs,kf8-index.cjs} "$stage/android/engine/"
+cp "$root/android/engine/"{runtime.cjs,legacy-office.cjs,legacy-office-worker.cjs,palm-books.cjs,lrf.cjs,azw3.cjs,kf8-index.cjs} "$stage/android/engine/"
 cp -R "$root/electron/engines" "$stage/electron/"
 cp "$root/electron/jobs.js" "$stage/electron/"
 cp -R "$root/src/engine" "$root/src/shared" "$stage/src/"

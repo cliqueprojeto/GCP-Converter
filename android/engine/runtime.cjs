@@ -78,6 +78,7 @@ module.exports = function createEngine(workingDir, nativeLibDir, bridge) {
       text: true
     };
     converters.pdb = { modern: 'html', convert: require('./palm-books.cjs'), text: true };
+    converters.lrf = { modern: 'html', convert: (...args) => require('./lrf.cjs')(...args), text: true };
     documents.setLegacyConverters(converters);
     documents.setDocumentRenderer({
       writeAzw3: (...args) => require('./azw3.cjs')(...args),

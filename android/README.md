@@ -31,6 +31,8 @@ O APK também inclui o leitor nativo de WordPerfect e o leitor WebAssembly de Dj
 
 O leitor de e-books PDB reconhece PalmDOC e zTXT em UTF-8 ou Windows-1252, e Haodoo em Big5 ou UTF-16LE com títulos de capítulo. O Android também gera livros AZW3 no formato Kindle KF8, com sumário a partir dos títulos de capítulo, metadados e imagens JPEG, PNG, GIF e BMP.
 
+O leitor de e-books Sony BBeB (LRF) extrai o texto em ordem de leitura, títulos do sumário e imagens JPEG, PNG, GIF e BMP. A conversão usa texto corrido, com suporte a itálico, sobrescrito e subscrito.
+
 Pages, Numbers e Keynote usam um leitor nativo para gerar um OpenDocument intermediário. O motor WebAssembly converte esse resultado em PDF ou em DOCX, XLSX e PPTX, conforme o tipo do original.
 
 A compilação `debug` usa o identificador `br.com.gestaoculturalpro.gcpconverter.debug`. A compilação `release` mantém o identificador oficial e usa o keystore configurado fora do repositório. Atualizações oficiais exigem código de versão maior e a mesma assinatura do aplicativo instalado.
