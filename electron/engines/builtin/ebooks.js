@@ -5,19 +5,19 @@ const crypto = require('crypto');
 const { esc, dataUrlToBytes } = require('./util');
 
 /* ------------------------------ imagens ------------------------------ */
-function toJpeg(dataUrl, maxSide = 1200) {
+function bookImage(dataUrl, maxSide = 1200) {
   const bin = dataUrlToBytes(dataUrl);
-  if (!bin) return null;
+  if (!bin?.bytes.length) return null;
   try {
     const { nativeImage } = require('electron');
     let img = nativeImage.createFromBuffer(bin.bytes);
-    if (img.isEmpty()) return bin.ext === 'jpg' || bin.ext === 'gif' ? bin.bytes : null;
-    const { width, height } = img.getSize();
-    if (Math.max(width, height) > maxSide) img = img.resize(width >= height ? { width: maxSide } : { height: maxSide });
-    return img.toJPEG(85);
-  } catch {
-    return bin.ext === 'jpg' || bin.ext === 'gif' ? bin.bytes : null;
-  }
+    if (!img.isEmpty()) {
+      const { width, height } = img.getSize();
+      if (Math.max(width, height) > maxSide) img = img.resize(width >= height ? { width: maxSide } : { height: maxSide });
+      return { bytes: img.toJPEG(85), mime: 'image/jpeg', ext: 'jpg' };
+    }
+  } catch { /* The embedded Android runtime can store supported images directly. */ }
+  return ['image/jpeg', 'image/png', 'image/gif', 'image/bmp'].includes(bin.mime) ? bin : null;
 }
 
 /* ------------------------------ blocos → HTML simples ------------------------------ */
@@ -106,13 +106,13 @@ function writeMobi(blocks, meta, out) {
   const images = [];
   let coverIndex = -1;
   if (meta.cover) {
-    const j = toJpeg(meta.cover);
-    if (j) { images.push(j); coverIndex = 0; }
+    const cover = bookImage(meta.cover);
+    if (cover) { images.push(cover.bytes); coverIndex = 0; }
   }
   const imgRef = (r) => {
-    const j = toJpeg(r.img);
-    if (!j) return '';
-    images.push(j);
+    const image = bookImage(r.img);
+    if (!image) return '';
+    images.push(image.bytes);
     return `recindex="${String(images.length).padStart(5, '0')}"`;
   };
   const body = blocksToSimpleHtml(blocks, imgRef);
@@ -191,10 +191,10 @@ function writeMobi(blocks, meta, out) {
 function writeFb2(blocks, meta, out) {
   const binaries = [];
   const imgRef = (r) => {
-    const j = toJpeg(r.img, 1600);
-    if (!j) return '';
-    const id = `img${binaries.length + 1}.jpg`;
-    binaries.push(`<binary id="${id}" content-type="image/jpeg">${j.toString('base64')}</binary>`);
+    const image = bookImage(r.img, 1600);
+    if (!image) return '';
+    const id = `img${binaries.length + 1}.${image.ext}`;
+    binaries.push(`<binary id="${id}" content-type="${image.mime}">${image.bytes.toString('base64')}</binary>`);
     return `<image l:href="#${id}"/>`;
   };
   const inl = (list) => (list || []).map((r) => {
@@ -241,8 +241,12 @@ function writeFb2(blocks, meta, out) {
   const [first, last] = String(meta.author || '').trim().split(/\s+(?=\S+$)/);
   let coverXml = '';
   if (meta.cover) {
-    const j = toJpeg(meta.cover, 1600);
-    if (j) { binaries.unshift(`<binary id="cover.jpg" content-type="image/jpeg">${j.toString('base64')}</binary>`); coverXml = '<coverpage><image l:href="#cover.jpg"/></coverpage>'; }
+    const cover = bookImage(meta.cover, 1600);
+    if (cover) {
+      const id = `cover.${cover.ext}`;
+      binaries.unshift(`<binary id="${id}" content-type="${cover.mime}">${cover.bytes.toString('base64')}</binary>`);
+      coverXml = `<coverpage><image l:href="#${id}"/></coverpage>`;
+    }
   }
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">
