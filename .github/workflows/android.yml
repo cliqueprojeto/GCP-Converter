@@ -144,7 +144,7 @@ jobs:
         run: |
           arch=arm64; [ "${{ matrix.abi }}" = x86_64 ] && arch=x64
           android/engine/stage-runtime.sh "$RUNNER_TEMP/w/runtime" "$arch"
-          curl -fsSL --retry 3 "$JAVET_AAR_URL" -o "$RUNNER_TEMP/w/javet.aar"
+          curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors "$JAVET_AAR_URL" -o "$RUNNER_TEMP/w/javet.aar"
           android/engine/stage-native-libraries.sh ${{ matrix.abi }} "$RUNNER_TEMP/w/javet.aar" "$RUNNER_TEMP/w/runtime" \
             "$RUNNER_TEMP/w/ffmpeg/libgcp_ffmpeg.so" "$RUNNER_TEMP/w/engine"
       - name: Leitores WordPerfect e iWork
@@ -208,8 +208,14 @@ jobs:
           if [ "$HAS_KEY" != true ]; then
             echo "::warning::Segredos GCP_ANDROID_KEYSTORE_BASE64/GCP_ANDROID_KEYSTORE_PASSWORD ausentes: gerando APK de teste (debug), sem publicar."
           fi
+      - name: Cache das bibliotecas Java
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/java-deps
+          key: android-java-deps-${{ hashFiles('android/engine/document-dependencies.tsv') }}
       - name: Compilar APK
         env:
+          GCP_DEPENDENCY_CACHE: ${{ runner.temp }}/java-deps
           KEYSTORE_B64: ${{ secrets.GCP_ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.GCP_ANDROID_KEYSTORE_PASSWORD }}
         run: |
