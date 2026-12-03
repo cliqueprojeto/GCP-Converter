@@ -104,7 +104,10 @@ jobs:
       - name: Ferramentas de compilação
         run: |
           sudo apt-get update
-          sudo apt-get install -y nasm ninja-build cmake pkg-config patchelf zip unzip autoconf automake libtool
+          sudo apt-get install -y nasm ninja-build pkg-config patchelf zip unzip autoconf automake libtool
+          # x265 ainda usa políticas antigas do CMake, removidas no CMake 4
+          pipx install cmake==3.31.6
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           mkdir -p "$RUNNER_TEMP/src" && tar -C "$RUNNER_TEMP/src" -xf "$RUNNER_TEMP/dl/sources.tar"
       - name: Android NDK
         run: |
