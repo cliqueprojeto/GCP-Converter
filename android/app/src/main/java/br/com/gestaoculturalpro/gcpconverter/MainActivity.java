@@ -184,10 +184,6 @@ public final class MainActivity extends Activity {
         root.setBackgroundColor(BACKGROUND);
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
-            int appearance = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                    | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-            android.view.WindowInsetsController bars = getWindow().getInsetsController();
-            if (bars != null) bars.setSystemBarsAppearance(light ? appearance : 0, appearance);
             root.setOnApplyWindowInsetsListener((view, insets) -> {
                 android.graphics.Insets safe = insets.getInsets(WindowInsets.Type.systemBars()
                         | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
@@ -253,6 +249,12 @@ public final class MainActivity extends Activity {
                 break;
         }
         setContentView(root);
+        if (Build.VERSION.SDK_INT >= 30) {
+            int appearance = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            android.view.WindowInsetsController bars = getWindow().getInsetsController();
+            if (bars != null) bars.setSystemBarsAppearance(light ? appearance : 0, appearance);
+        }
     }
 
     private void nav(LinearLayout bar, String title, String route) {
