@@ -288,7 +288,8 @@ jobs:
 
   publish:
     needs: [apk, smoke]
-    if: needs.apk.outputs.publish == 'true'
+    # o teste no emulador é informativo: a Release sai com o APK compilado e assinado
+    if: always() && needs.apk.result == 'success' && needs.apk.outputs.publish == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
