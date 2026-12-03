@@ -6,14 +6,17 @@
 
 **Conversor universal de vídeo, áudio, imagens, documentos e e-books, com compactação inteligente e conversão em lote.**
 
-Livre · Gratuito · Offline · Linux, Windows e macOS
+Livre · Gratuito · Offline · Linux, Windows, macOS e **Android**
 
 [![Última versão](https://img.shields.io/github/v/release/cliqueprojeto/GCP-Converter?label=vers%C3%A3o&color=8b5cf6)](https://github.com/cliqueprojeto/GCP-Converter/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/cliqueprojeto/GCP-Converter/total?color=4cc3f5)](https://github.com/cliqueprojeto/GCP-Converter/releases)
 [![Licença](https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-34d399)](LICENSE)
-![Plataformas](https://img.shields.io/badge/Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-ec4899)
+![Plataformas](https://img.shields.io/badge/Linux%20%C2%B7%20Windows%20%C2%B7%20macOS%20%C2%B7%20Android-ec4899)
 
-**[⬇️ Baixar](#-download-e-instalação)** · **[✨ Recursos](#-recursos)** · **[🖼️ Telas](#️-telas)** · **[📜 Versões](CHANGELOG.md)** · **[❤️ Apoie](#️-apoie-o-projeto)**
+[![Baixar para Windows, macOS e Linux](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20Baixar-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-8b5cf6?style=for-the-badge)](https://github.com/cliqueprojeto/GCP-Converter/releases/latest)
+[![Baixar para Android](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20Baixar-Android%20(APK)-34d399?style=for-the-badge&logo=android&logoColor=white)](https://github.com/cliqueprojeto/GCP-Converter/releases/download/android-v1.2.0/GCP-Converter-Android.apk)
+
+**[⬇️ Baixar](#-download-e-instalação)** · **[📱 Android](#-android-celulares-e-tablets)** · **[✨ Recursos](#-recursos)** · **[🖼️ Telas](#️-telas)** · **[📜 Versões](CHANGELOG.md)** · **[❤️ Apoie](#️-apoie-o-projeto)**
 
 🇧🇷 Português · [🇺🇸 English](#-english) · [🇪🇸 Español](#-español)
 
@@ -79,6 +82,7 @@ Baixe o arquivo do seu sistema na [página da última versão](https://github.co
 
 | Sistema | Arquivo | Como instalar |
 |---|---|---|
+| **📱 Android (celulares e tablets)** | [`GCP-Converter-Android.apk`](https://github.com/cliqueprojeto/GCP-Converter/releases/download/android-v1.2.0/GCP-Converter-Android.apk) | Baixe no aparelho, toque no arquivo e confirme **Instalar**. [Mais detalhes](#-android-celulares-e-tablets). |
 | **Arch, BigLinux, Manjaro** | `GCP-Converter-x.y.z-x86_64.pkg.tar.zst` | Dê dois cliques (abre no gerenciador de pacotes) e confirme. |
 | **Windows 10/11** | `GCP-Converter-Setup-x.y.z-x64.exe` | Dê dois cliques. O aplicativo instala e abre sozinho. |
 | **macOS Apple Silicon (M1, M2, M3, M4…)** | `GCP-Converter-x.y.z-arm64.dmg` | Abra o `.dmg` e arraste o GCP Converter para **Aplicativos**. |
