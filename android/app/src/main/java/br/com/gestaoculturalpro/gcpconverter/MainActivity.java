@@ -10,7 +10,10 @@ import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -182,7 +185,8 @@ public final class MainActivity extends Activity {
 
     private void buildScreen() {
         LinearLayout root = column();
-        root.setBackgroundColor(BACKGROUND);
+        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{mixed(BACKGROUND, PANEL, 0.55f), BACKGROUND, BACKGROUND}));
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
             root.setOnApplyWindowInsetsListener((view, insets) -> {
@@ -195,7 +199,7 @@ public final class MainActivity extends Activity {
             getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         }
         LinearLayout brand = row();
-        brand.setPadding(dp(18), dp(12), dp(18), dp(8));
+        brand.setPadding(dp(20), dp(12), dp(20), dp(12));
         ImageView icon = new ImageView(this);
         int appIcon = getApplicationInfo().icon;
         if (appIcon != 0) icon.setImageResource(appIcon);
@@ -207,10 +211,10 @@ public final class MainActivity extends Activity {
 
         LinearLayout navigation = row();
         navigation.setPadding(dp(12), 0, dp(12), dp(8));
-        nav(navigation, "Converter", "convert");
-        nav(navigation, "Fila", "queue");
-        nav(navigation, "Histórico", "history");
-        nav(navigation, "Ajustes", "settings");
+        nav(navigation, "Converter", "convert", "arrow-left-right");
+        nav(navigation, "Fila", "queue", "list-video");
+        nav(navigation, "Histórico", "history", "clock-3");
+        nav(navigation, "Ajustes", "settings", "settings-2");
         root.addView(navigation);
 
         ScrollView scroll = new ScrollView(this);
@@ -234,7 +238,8 @@ public final class MainActivity extends Activity {
             int previous = converterWidthDp();
             availableWidthDp = Math.round(measured / getResources().getDisplayMetrics().density);
             if ("convert".equals(tab)
-                    && ((previous >= 640) != (availableWidthDp >= 640)
+                    && ((previous >= 400) != (availableWidthDp >= 400)
+                    || (previous >= 640) != (availableWidthDp >= 640)
                     || (previous >= 700) != (availableWidthDp >= 700))) {
                 view.post(() -> {
                     if (view.isAttachedToWindow() && content == bodyContainer) buildScreen();
@@ -254,7 +259,9 @@ public final class MainActivity extends Activity {
                 LinearLayout footer = column();
                 footer.setPadding(dp(16), dp(6), dp(16), dp(8));
                 footer.setBackgroundColor(BACKGROUND);
-                convertButton = button("Converter", true, this::begin);
+                int count = selected.size();
+                String action = count == 0 ? "Converter" : "Converter " + count + (count == 1 ? " arquivo" : " arquivos");
+                convertButton = button(action, "refresh-cw", true, this::begin);
                 convertButton.setEnabled(!selected.isEmpty() && !session.state().running);
                 footer.addView(convertButton);
                 root.addView(footer);
@@ -269,12 +276,22 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void nav(LinearLayout bar, String title, String route) {
-        Button button = button(title, route.equals(tab), () -> {
+    private void nav(LinearLayout bar, String title, String route, String symbol) {
+        boolean current = route.equals(tab);
+        Button button = button(title, false, () -> {
             tab = route;
             buildScreen();
         });
-        button.setSelected(route.equals(tab));
+        int accent = light ? Color.rgb(15, 103, 143) : ACCENT;
+        button.setSelected(current);
+        button.setTextSize(12);
+        button.setMinHeight(dp(60));
+        button.setPadding(dp(2), dp(8), dp(2), dp(7));
+        button.setCompoundDrawablesRelative(null, icon(symbol, current ? accent : MUTED, 18), null, null);
+        button.setCompoundDrawablePadding(dp(4));
+        button.setTextColor(current ? accent : TEXT);
+        button.setBackground(ripple(current ? mixed(PANEL, accent, 0.13f) : BACKGROUND,
+                current ? mixed(BORDER, accent, 0.55f) : BORDER, 13));
         addCell(bar, button);
     }
 
@@ -294,13 +311,23 @@ public final class MainActivity extends Activity {
                 }
                 String kind = CATEGORIES[i];
                 String defaultTarget = DEFAULTS[i];
-                Button tile = button(LABELS[i], category.equals(kind), () -> {
+                boolean current = category.equals(kind);
+                JSONObject style = catalog.optJSONObject("categories").optJSONObject(kind);
+                int accent = Color.parseColor(style.optString("color"));
+                if (light) accent = mixed(accent, TEXT, 0.5f);
+                Button tile = button(LABELS[i], false, () -> {
                     category = kind;
                     target = defaultTarget;
                     choices = new JSONObject();
                     buildScreen();
                 });
-                tile.setSelected(category.equals(kind));
+                setLeadingIcon(tile, style.optString("icon"), accent, 21);
+                tile.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+                tile.setPadding(dp(10), dp(8), dp(6), dp(8));
+                tile.setTextSize(14);
+                tile.setSelected(current);
+                tile.setBackground(ripple(mixed(PANEL, accent, current ? 0.16f : 0.035f),
+                        current ? mixed(BORDER, accent, 0.7f) : BORDER, 14));
                 addCell(controls, tile);
             }
             content.addView(controls);
@@ -328,9 +355,18 @@ public final class MainActivity extends Activity {
     }
 
     private void buildFiles(LinearLayout panel) {
-        panel.addView(label("Arquivos", 18, TEXT, true));
-        panel.addView(button("Selecionar arquivos", false, this::pickFiles), spaced());
-        panel.addView(button("Importar pasta", false, this::pickSourceFolder), spaced());
+        panel.addView(section("Arquivos", "files"), spaced());
+        Button select = button("Selecionar arquivos", "plus", false, this::pickFiles);
+        Button importFolder = button("Importar pasta", "folder-input", false, this::pickSourceFolder);
+        if (converterWidthDp() >= 400) {
+            LinearLayout actions = row();
+            addCell(actions, select);
+            addCell(actions, importFolder);
+            panel.addView(actions, spaced());
+        } else {
+            panel.addView(select, spaced());
+            panel.addView(importFolder, spaced());
+        }
         if (selected.isEmpty()) {
             panel.addView(label("Nenhum arquivo selecionado.", 14, MUTED, false));
         } else {
@@ -339,7 +375,7 @@ public final class MainActivity extends Activity {
                 LinearLayout line = row();
                 TextView name = label(file.getValue(), 14, TEXT, false);
                 line.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
-                Button remove = button("Remover", false, () -> {
+                Button remove = button("Remover", "x", false, () -> {
                     selected.remove(uri);
                     buildScreen();
                 });
@@ -348,11 +384,15 @@ public final class MainActivity extends Activity {
                 panel.addView(line, spaced());
             }
         }
-        panel.addView(label(destination == null ? "Pasta de destino" : folderName(), 14, MUTED, true));
-        panel.addView(button(destination == null ? "Escolher pasta" : "Alterar pasta", false, this::pickFolder), spaced());
+        TextView destinationLabel = label(destination == null ? "Pasta de destino" : folderName(), 14, MUTED, true);
+        setLeadingIcon(destinationLabel, "folder-output", MUTED, 16);
+        panel.addView(destinationLabel);
+        panel.addView(button(destination == null ? "Escolher pasta" : "Alterar pasta",
+                "folder-open", false, this::pickFolder), spaced());
     }
 
     private void buildForm(LinearLayout form) {
+        form.addView(section("Ajustes de conversão", "sliders-horizontal"), spaced());
         JSONArray formats = catalog.optJSONObject("categories").optJSONObject(category).optJSONArray("targets");
         String[] names = new String[formats.length()];
         String[] ids = new String[formats.length()];
@@ -395,11 +435,12 @@ public final class MainActivity extends Activity {
     private void buildQueue() {
         LinearLayout box = panel();
         queueStatus = label("", 16, TEXT, true);
+        setLeadingIcon(queueStatus, "list-video", MUTED, 20);
         queueStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         box.addView(queueStatus);
         queueBody = column();
         box.addView(queueBody);
-        cancelButton = button("Cancelar lote", false, session::cancel);
+        cancelButton = button("Cancelar lote", "x", false, session::cancel);
         box.addView(cancelButton, spaced());
         content.addView(box);
         updateQueue(session.state());
@@ -424,7 +465,9 @@ public final class MainActivity extends Activity {
             item.setPadding(dp(2), dp(12), dp(2), dp(10));
             item.addView(label(result.name, 15, TEXT, true));
             int color = result.uri != null ? SUCCESS : "Falhou".equals(result.status) ? DANGER : MUTED;
-            item.addView(label(result.status, 13, color, false));
+            TextView status = label(result.status, 13, color, false);
+            if (result.uri != null) setLeadingIcon(status, "circle-check", color, 15);
+            item.addView(status);
             if (!result.detail.isEmpty()) item.addView(label(result.detail, 13, MUTED, false));
             if (result.progress > 0 && result.progress < 1) {
                 ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
@@ -433,8 +476,8 @@ public final class MainActivity extends Activity {
             }
             if (result.uri != null) {
                 LinearLayout actions = row();
-                addCell(actions, button("Abrir", false, () -> open(result.uri, false)));
-                addCell(actions, button("Compartilhar", false, () -> open(result.uri, true)));
+                addCell(actions, button("Abrir", "external-link", false, () -> open(result.uri, false)));
+                addCell(actions, button("Compartilhar", "share-2", false, () -> open(result.uri, true)));
                 item.addView(actions);
             }
             container.addView(item);
@@ -444,9 +487,9 @@ public final class MainActivity extends Activity {
     private void buildHistory() {
         LinearLayout box = panel();
         java.util.List<ConversionSession.Row> history = session.history();
-        box.addView(label(history.isEmpty() ? "Nenhuma conversão no histórico." : "Conversões recentes", 17, TEXT, true));
+        box.addView(section(history.isEmpty() ? "Nenhuma conversão no histórico." : "Conversões recentes", "clock-3"));
         if (!history.isEmpty()) {
-            box.addView(button("Limpar histórico", false, () ->
+            box.addView(button("Limpar histórico", "trash", false, () ->
                     new AlertDialog.Builder(this).setMessage("Apagar os registros do histórico?")
                             .setNegativeButton("Cancelar", null)
                             .setPositiveButton("Limpar", (dialog, which) -> {
@@ -460,22 +503,24 @@ public final class MainActivity extends Activity {
 
     private void buildSettings() {
         LinearLayout box = panel();
-        box.addView(label("Atualizações", 18, TEXT, true));
+        box.addView(section("Atualizações", "refresh-cw"), spaced());
         box.addView(label("Versão " + version(), 14, MUTED, false));
         Switch automatic = new Switch(this);
         automatic.setText("Verificar atualizações automaticamente");
+        automatic.setTextColor(TEXT);
         automatic.setChecked(preferences.getBoolean("check_updates", true));
         automatic.setMinHeight(dp(48));
         automatic.setOnCheckedChangeListener((control, value) ->
                 preferences.edit().putBoolean("check_updates", value).apply());
         box.addView(automatic, spaced());
-        box.addView(button("Verificar agora", false, () -> checkUpdate(true)), spaced());
+        box.addView(button("Verificar agora", "refresh-cw", false, () -> checkUpdate(true)), spaced());
         content.addView(box);
 
         LinearLayout appearance = panel();
+        appearance.addView(section("Aparência", "sun-moon"));
         String[] themes = {"dark", "light", "system"};
         int selection = java.util.Arrays.asList(themes).indexOf(preferences.getString("theme", "dark"));
-        spinner(appearance, "Aparência", new String[]{"Escura", "Clara", "Do sistema"}, Math.max(0, selection), index -> {
+        spinner(appearance, "Tema", new String[]{"Escura", "Clara", "Do sistema"}, Math.max(0, selection), index -> {
             if (!themes[index].equals(preferences.getString("theme", "dark"))) {
                 preferences.edit().putString("theme", themes[index]).apply();
                 recreate();
@@ -484,9 +529,10 @@ public final class MainActivity extends Activity {
         content.addView(appearance);
 
         LinearLayout conversion = panel();
-        conversion.addView(label("Conversão", 18, TEXT, true));
+        conversion.addView(section("Conversão", "sliders-horizontal"), spaced());
         Switch keepMetadata = new Switch(this);
         keepMetadata.setText("Preservar metadados");
+        keepMetadata.setTextColor(TEXT);
         keepMetadata.setChecked(preferences.getBoolean("keep_metadata", true));
         keepMetadata.setMinHeight(dp(48));
         keepMetadata.setOnCheckedChangeListener((control, value) ->
@@ -516,9 +562,9 @@ public final class MainActivity extends Activity {
         content.addView(conversion);
 
         LinearLayout about = panel();
-        about.addView(label("Sobre", 18, TEXT, true));
+        about.addView(section("Sobre", "info"));
         about.addView(label("Bruno Albertini | Gestão Cultural Pro", 15, MUTED, false));
-        about.addView(button("Repositório no GitHub", false, () ->
+        about.addView(button("Repositório no GitHub", "external-link", false, () ->
                 open(Uri.parse("https://github.com/cliqueprojeto/GCP-Converter"), false)), spaced());
         content.addView(about);
     }
@@ -761,6 +807,8 @@ public final class MainActivity extends Activity {
                 : InputType.TYPE_CLASS_TEXT);
         field.setText(choices.optString(key, initial));
         field.setMinHeight(dp(48));
+        field.setPadding(dp(12), dp(7), dp(12), dp(7));
+        field.setBackground(fieldSurface());
         field.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) { set(key, s.toString()); }
@@ -811,19 +859,25 @@ public final class MainActivity extends Activity {
         spinner.setAdapter(items);
         spinner.setSelection(selected);
         spinner.setMinimumHeight(dp(48));
+        if (spinner.getBackground() != null) spinner.getBackground().setTint(MUTED);
         spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 onSelection.accept(position);
             }
             @Override public void onNothingSelected(AdapterView<?> parent) { }
         });
-        form.addView(spinner, spaced());
+        FrameLayout field = new FrameLayout(this);
+        field.setBackground(fieldSurface());
+        field.setAddStatesFromChildren(true);
+        field.setPadding(dp(4), 0, dp(5), 0);
+        field.addView(spinner, new FrameLayout.LayoutParams(-1, -2));
+        form.addView(field, spaced());
     }
 
     private LinearLayout panel() {
         LinearLayout panel = column();
-        panel.setPadding(dp(14), dp(14), dp(14), dp(14));
-        panel.setBackground(shape(PANEL, BORDER, 16));
+        panel.setPadding(dp(15), dp(15), dp(15), dp(15));
+        panel.setBackground(shape(PANEL, BORDER, 18));
         panel.setLayoutParams(spaced());
         return panel;
     }
@@ -847,12 +901,66 @@ public final class MainActivity extends Activity {
         button.setTextColor(new ColorStateList(new int[][] {
                 new int[]{-android.R.attr.state_enabled}, new int[]{} },
                 new int[]{MUTED, main ? Color.rgb(11, 17, 32) : TEXT}));
-        button.setBackground(new android.graphics.drawable.RippleDrawable(
-                ColorStateList.valueOf(0x284CC3F5), shape(main ? ACCENT : PANEL, main ? ACCENT : BORDER, 12), null));
+        if (main) {
+            StateListDrawable surfaces = new StateListDrawable();
+            surfaces.addState(new int[]{-android.R.attr.state_enabled}, shape(mixed(PANEL, ACCENT, 0.09f), BORDER, 14));
+            surfaces.addState(new int[]{}, ripple(ACCENT, ACCENT, 14));
+            button.setBackground(surfaces);
+        } else {
+            button.setBackground(ripple(BACKGROUND, BORDER, 12));
+        }
         button.setPadding(dp(8), dp(6), dp(8), dp(6));
         button.setMinHeight(dp(48));
         button.setOnClickListener(view -> action.run());
         return button;
+    }
+
+    private Button button(String text, String symbol, boolean main, Runnable action) {
+        Button button = button(text, main, action);
+        setLeadingIcon(button, symbol, main ? Color.rgb(11, 17, 32) : MUTED, 17);
+        if (main) button.setCompoundDrawableTintList(button.getTextColors());
+        return button;
+    }
+
+    private TextView section(String title, String symbol) {
+        TextView heading = label(title, 17, TEXT, true);
+        heading.setAccessibilityHeading(true);
+        setLeadingIcon(heading, symbol, light ? Color.rgb(15, 103, 143) : ACCENT, 20);
+        return heading;
+    }
+
+    private void setLeadingIcon(TextView view, String symbol, int tint, int size) {
+        view.setCompoundDrawablesRelative(icon(symbol, tint, size), null, null, null);
+        view.setCompoundDrawablePadding(dp(8));
+    }
+
+    private Drawable icon(String symbol, int tint, int size) {
+        String name = "icon_" + symbol.replace('-', '_');
+        int id = getResources().getIdentifier(name, "drawable", getPackageName());
+        if (id == 0) id = getResources().getIdentifier(name, "drawable", MainActivity.class.getPackage().getName());
+        if (id == 0) return null;
+        Drawable node = getDrawable(id).mutate();
+        node.setTint(tint);
+        node.setBounds(0, 0, dp(size), dp(size));
+        return node;
+    }
+
+    private Drawable fieldSurface() {
+        StateListDrawable surfaces = new StateListDrawable();
+        surfaces.addState(new int[]{android.R.attr.state_focused}, shape(BACKGROUND, ACCENT, 10));
+        surfaces.addState(new int[]{}, shape(BACKGROUND, BORDER, 10));
+        return surfaces;
+    }
+
+    private RippleDrawable ripple(int fill, int outline, int radius) {
+        return new RippleDrawable(ColorStateList.valueOf(0x284CC3F5), shape(fill, outline, radius), null);
+    }
+
+    private static int mixed(int from, int to, float fraction) {
+        float remaining = 1 - fraction;
+        return Color.rgb(Math.round(Color.red(from) * remaining + Color.red(to) * fraction),
+                Math.round(Color.green(from) * remaining + Color.green(to) * fraction),
+                Math.round(Color.blue(from) * remaining + Color.blue(to) * fraction));
     }
 
     private GradientDrawable shape(int fill, int outline, int radius) {

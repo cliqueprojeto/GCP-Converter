@@ -25,6 +25,7 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/res/drawable" "$work/classes" "$work/dex" "$work/apk/assets/licenses"
 cp -R "$app/res/"* "$work/res/"
 cp "$root/assets/icon.png" "$work/res/drawable/app_icon.png"
+node "$root/android/build-icons.cjs" "$work/res/drawable"
 
 variant=()
 case "$mode" in
