@@ -8,6 +8,7 @@ import android.content.ClipData;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
+import android.content.res.Resources;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -939,10 +940,15 @@ public final class MainActivity extends Activity {
         int id = getResources().getIdentifier(name, "drawable", getPackageName());
         if (id == 0) id = getResources().getIdentifier(name, "drawable", MainActivity.class.getPackage().getName());
         if (id == 0) return null;
-        Drawable node = getDrawable(id).mutate();
-        node.setTint(tint);
-        node.setBounds(0, 0, dp(size), dp(size));
-        return node;
+        try {
+            Drawable node = getDrawable(id).mutate();
+            node.setTint(tint);
+            node.setBounds(0, 0, dp(size), dp(size));
+            return node;
+        } catch (Resources.NotFoundException error) {
+            android.util.Log.e("GcpInterface", "Ícone indisponível: " + symbol, error);
+            return null;
+        }
     }
 
     private Drawable fieldSurface() {

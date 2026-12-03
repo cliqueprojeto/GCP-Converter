@@ -12,8 +12,33 @@ const names = new Set([
   'external-link', 'trash', 'sun-moon', 'info', 'sliders-horizontal'
 ]);
 
+// SVG permits adjacent arc flags. Android's path parser expects separate numbers.
+function separateArcFlags(path) {
+  return path.replace(/([Aa])([^AaCcHhLlMmQqSsTtVvZz]*)/g, (_, command, args) => {
+    const number = /[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/y;
+    const flag = /[01]/y;
+    const separator = /[\s,]*/y;
+    const values = [];
+    for (let offset = 0; offset < args.length;) {
+      separator.lastIndex = offset;
+      separator.exec(args);
+      offset = separator.lastIndex;
+      if (offset === args.length) break;
+      const field = values.length % 7;
+      const token = field === 3 || field === 4 ? flag : number;
+      token.lastIndex = offset;
+      const match = token.exec(args);
+      if (!match) throw new Error(`Argumentos inválidos no arco SVG: ${args}`);
+      values.push(match[0]);
+      offset = token.lastIndex;
+    }
+    if (!values.length || values.length % 7) throw new Error(`Arco SVG incompleto: ${args}`);
+    return `${command}${values.join(' ')} `;
+  });
+}
+
 function pathData(type, a) {
-  if (type === 'path') return a.d;
+  if (type === 'path') return separateArcFlags(a.d);
   if (type === 'line') return `M${a.x1} ${a.y1}L${a.x2} ${a.y2}`;
   if (type === 'circle') {
     const x = Number(a.cx), y = Number(a.cy), r = Number(a.r);
